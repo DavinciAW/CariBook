@@ -33,7 +33,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="riwayat"
         options={{
-          title: "Riwayat",
+          title: "Favorit",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="heart-outline" color={color} size={size} />
           ),

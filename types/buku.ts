@@ -6,3 +6,7 @@ export interface BukuOpenLibrary {
   cover_i?: number;
   edition_count?: number;
 }
+
+export interface BukuFavorit extends BukuOpenLibrary {
+  key: string;
+}

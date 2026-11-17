@@ -1,6 +1,7 @@
 // app/_layout.tsx (root layout)
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { FavoritBukuProvider } from "../contexts/favorit-buku-context";
 import { ThemeProvider, useThemePreference } from "../contexts/theme-context";
 
 function AppNavigator() {
@@ -34,7 +35,9 @@ function AppNavigator() {
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <AppNavigator />
+      <FavoritBukuProvider>
+        <AppNavigator />
+      </FavoritBukuProvider>
     </ThemeProvider>
   );
 }

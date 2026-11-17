@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { BukuOpenLibrary } from "../../types/buku";
+import { useFavoritBuku } from "../contexts/favorit-buku-context";
 import { useThemePreference } from "../contexts/theme-context";
 import { ThemedText as Text } from "./themed-text";
 
@@ -13,11 +14,13 @@ interface BookCardProps {
 
 export default function BookCard({ book }: BookCardProps) {
   const { colors } = useThemePreference();
+  const { bukuFavorit, siap, toggleFavorit } = useFavoritBuku();
   const [coverFailed, setCoverFailed] = useState(false);
   const coverUri = book.cover_i
     ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
     : null;
   const workId = book.key?.match(/^\/works\/([^/]+)$/)?.[1];
+  const isFavorit = bukuFavorit.some((item) => item.key === `/works/${workId}`);
 
   function bukaDetail() {
     if (!workId) return;
@@ -34,17 +37,12 @@ export default function BookCard({ book }: BookCardProps) {
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Buka detail ${book.title}`}
-      disabled={!workId}
-      onPress={bukaDetail}
+    <View
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 14,
         padding: 12,
-        opacity: workId ? 1 : 0.6,
       }}
     >
       {coverUri && !coverFailed ? (
@@ -71,7 +69,13 @@ export default function BookCard({ book }: BookCardProps) {
         </View>
       )}
 
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Buka detail ${book.title}`}
+        disabled={!workId}
+        onPress={bukaDetail}
+        style={{ flex: 1, minWidth: 0, gap: 6, opacity: workId ? 1 : 0.6 }}
+      >
         <Text style={{ fontSize: 15, lineHeight: 21, fontWeight: "700" }}>
           {book.title}
         </Text>
@@ -95,7 +99,28 @@ export default function BookCard({ book }: BookCardProps) {
             Terbit pertama: {book.first_publish_year}
           </Text>
         )}
-      </View>
-    </Pressable>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${isFavorit ? "Hapus" : "Tambahkan"} ${book.title} ${isFavorit ? "dari" : "ke"} favorit`}
+        accessibilityState={{ checked: isFavorit, disabled: !siap || !workId }}
+        disabled={!siap || !workId}
+        hitSlop={6}
+        onPress={() => void toggleFavorit(book)}
+        style={({ pressed }) => ({
+          width: 40,
+          height: 44,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed || !siap || !workId ? 0.55 : 1,
+        })}
+      >
+        <Ionicons
+          name={isFavorit ? "heart" : "heart-outline"}
+          size={22}
+          color="#E44879"
+        />
+      </Pressable>
+    </View>
   );
 }
