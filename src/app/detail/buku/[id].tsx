@@ -2,10 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BukuOpenLibrary } from "../../../../types/buku";
 import { DetailBukuOpenLibrary } from "../../../../types/detailBuku";
 import { ThemedText as Text } from "../../../components/themed-text";
+import { useFavoritBuku } from "../../../contexts/favorit-buku-context";
 import { useThemePreference } from "../../../contexts/theme-context";
 import {
   ambilDetailBuku,
@@ -99,6 +107,7 @@ function DetailRow({
 
 export default function DetailBukuScreen() {
   const { colors } = useThemePreference();
+  const { bukuFavorit, siap, toggleFavorit } = useFavoritBuku();
   const params = useLocalSearchParams<{
     id?: string | string[];
     title?: string | string[];
@@ -129,6 +138,8 @@ export default function DetailBukuScreen() {
   const [sedangMemuat, setSedangMemuat] = useState(true);
   const [pesanError, setPesanError] = useState<string | null>(null);
   const [percobaan, setPercobaan] = useState(0);
+  const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
+  const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -177,6 +188,29 @@ export default function DetailBukuScreen() {
   ]);
 
   const pageTitle = detail?.title ?? titleFallback ?? "Detail Buku";
+  const keyBuku = id ? `/works/${id}` : undefined;
+  const isFavorit = bukuFavorit.some((buku) => buku.key === keyBuku);
+  const bukuUntukFavorit: BukuOpenLibrary | null =
+    keyBuku && detail
+      ? {
+          key: keyBuku,
+          title: detail.title,
+          author_name: detail.authorNames,
+          first_publish_year: detail.firstPublishYear,
+          cover_i: detail.coverId,
+        }
+      : null;
+
+  async function ubahFavorit() {
+    if (!bukuUntukFavorit || sedangMengubahFavorit) return;
+    setSedangMengubahFavorit(true);
+    try {
+      await toggleFavorit(bukuUntukFavorit);
+      setDialogHapusTerbuka(false);
+    } finally {
+      setSedangMengubahFavorit(false);
+    }
+  }
 
   return (
     <>
@@ -297,6 +331,56 @@ export default function DetailBukuScreen() {
                 </View>
               </View>
 
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isFavorit ? "Hapus dari Favorit" : "Favorit"
+                }
+                accessibilityState={{ checked: isFavorit, disabled: !siap }}
+                disabled={!siap || !bukuUntukFavorit || sedangMengubahFavorit}
+                onPress={() => {
+                  if (isFavorit) {
+                    setDialogHapusTerbuka(true);
+                  } else {
+                    void ubahFavorit();
+                  }
+                }}
+                style={({ pressed }) => ({
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  borderRadius: 9,
+                  backgroundColor: isFavorit
+                    ? colors.backgroundElement
+                    : colors.accent,
+                  borderWidth: isFavorit ? 1 : 0,
+                  borderColor: colors.border,
+                  opacity: pressed || !siap || sedangMengubahFavorit ? 0.7 : 1,
+                })}
+              >
+                {sedangMengubahFavorit ? (
+                  <ActivityIndicator
+                    color={isFavorit ? colors.danger : colors.backgroundElement}
+                  />
+                ) : (
+                  <Ionicons
+                    name={isFavorit ? "heart" : "heart-outline"}
+                    size={18}
+                    color={isFavorit ? colors.danger : colors.backgroundElement}
+                  />
+                )}
+                <Text
+                  style={{
+                    color: isFavorit ? colors.danger : colors.backgroundElement,
+                    fontWeight: "700",
+                  }}
+                >
+                  {isFavorit ? "Hapus dari Favorit" : "Favorit"}
+                </Text>
+              </Pressable>
+
               <View
                 style={{
                   paddingHorizontal: 14,
@@ -372,6 +456,99 @@ export default function DetailBukuScreen() {
           )}
         </ScrollView>
       </SafeAreaView>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={dialogHapusTerbuka}
+        onRequestClose={() => setDialogHapusTerbuka(false)}
+      >
+        <View
+          accessibilityViewIsModal
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+            backgroundColor: "rgba(0, 0, 0, 0.48)",
+          }}
+        >
+          <View
+            accessibilityRole="alert"
+            style={{
+              width: "100%",
+              maxWidth: 380,
+              gap: 14,
+              padding: 20,
+              borderRadius: 12,
+              backgroundColor: colors.backgroundElement,
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 9 }}
+            >
+              <Ionicons
+                name="heart-dislike-outline"
+                size={21}
+                color={colors.danger}
+              />
+              <Text style={{ flex: 1, fontSize: 17, fontWeight: "700" }}>
+                Hapus dari Favorit?
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontSize: 14,
+                lineHeight: 21,
+              }}
+            >
+              Apakah Anda ingin menghapus{" "}
+              {detail?.title ?? titleFallback ?? "buku ini"}?
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "flex-end",
+                gap: 10,
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                disabled={sedangMengubahFavorit}
+                onPress={() => setDialogHapusTerbuka(false)}
+                style={({ pressed }) => ({
+                  minHeight: 42,
+                  justifyContent: "center",
+                  paddingHorizontal: 14,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  opacity: pressed || sedangMengubahFavorit ? 0.65 : 1,
+                })}
+              >
+                <Text style={{ fontWeight: "600" }}>Batal</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={sedangMengubahFavorit}
+                onPress={() => void ubahFavorit()}
+                style={({ pressed }) => ({
+                  minHeight: 42,
+                  justifyContent: "center",
+                  paddingHorizontal: 14,
+                  borderRadius: 8,
+                  backgroundColor: colors.danger,
+                  opacity: pressed || sedangMengubahFavorit ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>
+                  Konfirmasi
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }
