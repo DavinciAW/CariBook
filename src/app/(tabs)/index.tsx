@@ -1,12 +1,12 @@
 // src/app/(tabs)/index.tsx
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    TextInput,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BukuOpenLibrary } from "../../../types/buku";
@@ -14,6 +14,12 @@ import BookCard from "../../components/BookCard";
 import { ThemedText as Text } from "../../components/themed-text";
 import { useThemePreference } from "../../contexts/theme-context";
 import { cariBuku } from "../../services/openLibraryService";
+import {
+    ambilRiwayatBuku,
+    hapusKueriBuku,
+    hapusSemuaRiwayatBuku,
+    simpanKueriBuku,
+} from "../../services/riwayatBukuStorage";
 
 export default function HalamanUtama() {
   const { colors } = useThemePreference();
@@ -22,10 +28,24 @@ export default function HalamanUtama() {
   const [sedangMemuat, setSedangMemuat] = useState(false);
   const [sudahMencari, setSudahMencari] = useState(false);
   const [pesanError, setPesanError] = useState<string | null>(null);
+  const [riwayat, setRiwayat] = useState<string[]>([]);
   const requestIdRef = useRef(0);
 
-  async function cariBukuOpenLibrary() {
-    const kueriBersih = kueri.trim();
+  useEffect(() => {
+    let masihAktif = true;
+    ambilRiwayatBuku()
+      .then((daftar) => {
+        if (masihAktif) setRiwayat(daftar);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      masihAktif = false;
+    };
+  }, []);
+
+  async function cariBukuOpenLibrary(teks = kueri) {
+    const kueriBersih = teks.trim();
     if (!kueriBersih) {
       setHasil([]);
       setSudahMencari(true);
@@ -34,6 +54,11 @@ export default function HalamanUtama() {
     }
 
     const requestId = ++requestIdRef.current;
+    try {
+      setRiwayat(await simpanKueriBuku(kueriBersih));
+    } catch {
+      // Tetap jalankan pencarian walau riwayat tidak bisa disimpan.
+    }
     setSedangMemuat(true);
     setSudahMencari(true);
     setPesanError(null);
@@ -50,6 +75,26 @@ export default function HalamanUtama() {
       }
     } finally {
       if (requestId === requestIdRef.current) setSedangMemuat(false);
+    }
+  }
+
+  async function hapusDariRiwayat(kueriDihapus: string) {
+    const riwayatSebelumnya = riwayat;
+    setRiwayat((daftar) => daftar.filter((item) => item !== kueriDihapus));
+    try {
+      setRiwayat(await hapusKueriBuku(kueriDihapus));
+    } catch {
+      setRiwayat(riwayatSebelumnya);
+    }
+  }
+
+  async function hapusSemuaRiwayat() {
+    const riwayatSebelumnya = riwayat;
+    setRiwayat([]);
+    try {
+      await hapusSemuaRiwayatBuku();
+    } catch {
+      setRiwayat(riwayatSebelumnya);
     }
   }
 
@@ -115,6 +160,102 @@ export default function HalamanUtama() {
               }}
             />
           </View>
+          {kueri.length === 0 && riwayat.length > 0 && (
+            <View
+              style={{
+                overflow: "hidden",
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.backgroundElement,
+              }}
+            >
+              <View
+                style={{
+                  minHeight: 44,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingHorizontal: 12,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.border,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700" }}>
+                  Pencarian terakhir
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Hapus semua riwayat pencarian"
+                  hitSlop={8}
+                  onPress={() => void hapusSemuaRiwayat()}
+                >
+                  <Text style={{ color: colors.danger, fontSize: 12 }}>
+                    Hapus Riwayat
+                  </Text>
+                </Pressable>
+              </View>
+              {riwayat.map((item, index) => (
+                <View
+                  key={item}
+                  style={{
+                    minHeight: 46,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderBottomWidth: index === riwayat.length - 1 ? 0 : 1,
+                    borderBottomColor: colors.border,
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Cari lagi ${item}`}
+                    onPress={() => {
+                      setKueri(item);
+                      void cariBukuOpenLibrary(item);
+                    }}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      minWidth: 0,
+                      minHeight: 46,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      paddingHorizontal: 12,
+                      opacity: pressed ? 0.65 : 1,
+                    })}
+                  >
+                    <Ionicons
+                      name="time-outline"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+                      {item}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hapus ${item} dari riwayat`}
+                    hitSlop={8}
+                    onPress={() => void hapusDariRiwayat(item)}
+                    style={({ pressed }) => ({
+                      width: 42,
+                      height: 44,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: pressed ? 0.6 : 1,
+                    })}
+                  >
+                    <Ionicons
+                      name="close"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
           <Pressable
             accessibilityRole="button"
             disabled={sedangMemuat}

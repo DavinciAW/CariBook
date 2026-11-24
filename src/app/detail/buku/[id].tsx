@@ -1,23 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BukuOpenLibrary } from "../../../../types/buku";
 import { DetailBukuOpenLibrary } from "../../../../types/detailBuku";
+import KonfirmasiHapusFavorit from "../../../components/KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "../../../components/themed-text";
 import { useFavoritBuku } from "../../../contexts/favorit-buku-context";
 import { useThemePreference } from "../../../contexts/theme-context";
 import {
-  ambilDetailBuku,
-  BukuTidakDitemukanError,
+    ambilDetailBuku,
+    BukuTidakDitemukanError,
 } from "../../../services/openLibraryDetailService";
 
 function nilaiParam(value?: string | string[]): string | undefined {
@@ -456,99 +451,13 @@ export default function DetailBukuScreen() {
           )}
         </ScrollView>
       </SafeAreaView>
-      <Modal
-        animationType="fade"
-        transparent
+      <KonfirmasiHapusFavorit
         visible={dialogHapusTerbuka}
-        onRequestClose={() => setDialogHapusTerbuka(false)}
-      >
-        <View
-          accessibilityViewIsModal
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-            backgroundColor: "rgba(0, 0, 0, 0.48)",
-          }}
-        >
-          <View
-            accessibilityRole="alert"
-            style={{
-              width: "100%",
-              maxWidth: 380,
-              gap: 14,
-              padding: 20,
-              borderRadius: 12,
-              backgroundColor: colors.backgroundElement,
-            }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 9 }}
-            >
-              <Ionicons
-                name="heart-dislike-outline"
-                size={21}
-                color={colors.danger}
-              />
-              <Text style={{ flex: 1, fontSize: 17, fontWeight: "700" }}>
-                Hapus dari Favorit?
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: colors.textSecondary,
-                fontSize: 14,
-                lineHeight: 21,
-              }}
-            >
-              Apakah Anda ingin menghapus{" "}
-              {detail?.title ?? titleFallback ?? "buku ini"}?
-            </Text>
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "flex-end",
-                gap: 10,
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                disabled={sedangMengubahFavorit}
-                onPress={() => setDialogHapusTerbuka(false)}
-                style={({ pressed }) => ({
-                  minHeight: 42,
-                  justifyContent: "center",
-                  paddingHorizontal: 14,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  opacity: pressed || sedangMengubahFavorit ? 0.65 : 1,
-                })}
-              >
-                <Text style={{ fontWeight: "600" }}>Batal</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                disabled={sedangMengubahFavorit}
-                onPress={() => void ubahFavorit()}
-                style={({ pressed }) => ({
-                  minHeight: 42,
-                  justifyContent: "center",
-                  paddingHorizontal: 14,
-                  borderRadius: 8,
-                  backgroundColor: colors.danger,
-                  opacity: pressed || sedangMengubahFavorit ? 0.7 : 1,
-                })}
-              >
-                <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>
-                  Konfirmasi
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        judulBuku={detail?.title ?? titleFallback ?? "buku ini"}
+        sedangMengubahFavorit={sedangMengubahFavorit}
+        onBatal={() => setDialogHapusTerbuka(false)}
+        onKonfirmasi={() => void ubahFavorit()}
+      />
     </>
   );
 }

@@ -6,6 +6,7 @@ import { Pressable, View } from "react-native";
 import { BukuOpenLibrary } from "../../types/buku";
 import { useFavoritBuku } from "../contexts/favorit-buku-context";
 import { useThemePreference } from "../contexts/theme-context";
+import KonfirmasiHapusFavorit from "./KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "./themed-text";
 
 interface BookCardProps {
@@ -16,6 +17,8 @@ export default function BookCard({ book }: BookCardProps) {
   const { colors } = useThemePreference();
   const { bukuFavorit, siap, toggleFavorit } = useFavoritBuku();
   const [coverFailed, setCoverFailed] = useState(false);
+  const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
+  const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
   const coverUri = book.cover_i
     ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
     : null;
@@ -34,6 +37,17 @@ export default function BookCard({ book }: BookCardProps) {
         cover: book.cover_i?.toString() ?? "",
       },
     });
+  }
+
+  async function hapusDariFavorit() {
+    if (sedangMengubahFavorit) return;
+    setSedangMengubahFavorit(true);
+    try {
+      await toggleFavorit(book);
+      setDialogHapusTerbuka(false);
+    } finally {
+      setSedangMengubahFavorit(false);
+    }
   }
 
   return (
@@ -106,7 +120,13 @@ export default function BookCard({ book }: BookCardProps) {
         accessibilityState={{ checked: isFavorit, disabled: !siap || !workId }}
         disabled={!siap || !workId}
         hitSlop={6}
-        onPress={() => void toggleFavorit(book)}
+        onPress={() => {
+          if (isFavorit) {
+            setDialogHapusTerbuka(true);
+          } else {
+            void toggleFavorit(book);
+          }
+        }}
         style={({ pressed }) => ({
           width: 40,
           height: 44,
@@ -121,6 +141,13 @@ export default function BookCard({ book }: BookCardProps) {
           color="#E44879"
         />
       </Pressable>
+      <KonfirmasiHapusFavorit
+        visible={dialogHapusTerbuka}
+        judulBuku={book.title}
+        sedangMengubahFavorit={sedangMengubahFavorit}
+        onBatal={() => setDialogHapusTerbuka(false)}
+        onKonfirmasi={() => void hapusDariFavorit()}
+      />
     </View>
   );
 }
