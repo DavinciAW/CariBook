@@ -13,7 +13,10 @@ import { BukuOpenLibrary } from "../../../types/buku";
 import BookCard from "../../components/BookCard";
 import { ThemedText as Text } from "../../components/themed-text";
 import { useThemePreference } from "../../contexts/theme-context";
-import { cariBuku } from "../../services/openLibraryService";
+import {
+  ambilRekomendasiBukuAcak,
+  cariBuku,
+} from "../../services/openLibraryService";
 import {
   ambilRiwayatBuku,
   hapusKueriBuku,
@@ -40,6 +43,8 @@ export default function HalamanUtama() {
   const { colors } = useThemePreference();
   const [kueri, setKueri] = useState("");
   const [hasil, setHasil] = useState<BukuOpenLibrary[]>([]);
+  const [bukuAcak, setBukuAcak] = useState<BukuOpenLibrary[]>([]);
+  const [modeRekomendasi, setModeRekomendasi] = useState(false);
   const [sedangMemuat, setSedangMemuat] = useState(false);
   const [sudahMencari, setSudahMencari] = useState(false);
   const [pesanError, setPesanError] = useState<string | null>(null);
@@ -148,6 +153,8 @@ export default function HalamanUtama() {
 
   async function cariBukuOpenLibrary(teks = kueri) {
     const kueriBersih = teks.trim();
+    setModeRekomendasi(false);
+    setBukuAcak([]);
     if (!kueriBersih) {
       setHasil([]);
       setSudahMencari(true);
@@ -156,14 +163,14 @@ export default function HalamanUtama() {
     }
 
     const requestId = ++requestIdRef.current;
+    setSedangMemuat(true);
+    setSudahMencari(true);
+    setPesanError(null);
     try {
       setRiwayat(await simpanKueriBuku(kueriBersih));
     } catch {
       // Tetap jalankan pencarian walau riwayat tidak bisa disimpan.
     }
-    setSedangMemuat(true);
-    setSudahMencari(true);
-    setPesanError(null);
 
     try {
       const buku = await cariBuku(kueriBersih);
@@ -177,6 +184,40 @@ export default function HalamanUtama() {
       }
     } finally {
       if (requestId === requestIdRef.current) setSedangMemuat(false);
+    }
+  }
+
+  async function temukanBukuAcak() {
+    const requestId = ++requestIdRef.current;
+    setModeRekomendasi(true);
+    setBukuAcak([]);
+    setHasil([]);
+    setSudahMencari(false);
+    setSedangMemuat(true);
+    setPesanError(null);
+
+    try {
+      const rekomendasi = await ambilRekomendasiBukuAcak();
+      if (requestId === requestIdRef.current) setBukuAcak(rekomendasi);
+    } catch {
+      if (requestId === requestIdRef.current) {
+        setBukuAcak([]);
+        setPesanError(
+          "Tidak dapat mengambil rekomendasi dari Open Library. Periksa koneksi internet lalu coba lagi.",
+        );
+      }
+    } finally {
+      if (requestId === requestIdRef.current) setSedangMemuat(false);
+    }
+  }
+
+  function ubahKueri(nilai: string) {
+    setKueri(nilai);
+    if (nilai.trim()) {
+      requestIdRef.current += 1;
+      setSedangMemuat(false);
+      setModeRekomendasi(false);
+      setBukuAcak([]);
     }
   }
 
@@ -245,7 +286,7 @@ export default function HalamanUtama() {
             />
             <TextInput
               value={kueri}
-              onChangeText={setKueri}
+              onChangeText={ubahKueri}
               onSubmitEditing={() => void cariBukuOpenLibrary()}
               placeholder="Judul buku atau nama penulis"
               accessibilityLabel="Cari judul buku atau nama penulis"
@@ -392,6 +433,49 @@ export default function HalamanUtama() {
               {sedangMemuat ? "Mencari..." : "Cari"}
             </Text>
           </Pressable>
+          {kueri.trim().length === 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                modeRekomendasi
+                  ? "Acak lagi rekomendasi buku"
+                  : "Temukan buku acak"
+              }
+              disabled={sedangMemuat}
+              onPress={() => void temukanBukuAcak()}
+              style={({ pressed }) => ({
+                minHeight: 46,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: colors.accent,
+                backgroundColor: colors.backgroundElement,
+                opacity: pressed || sedangMemuat ? 0.65 : 1,
+              })}
+            >
+              <Ionicons
+                name="shuffle-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text
+                style={{
+                  color: colors.accent,
+                  fontSize: 14,
+                  fontWeight: "700",
+                }}
+              >
+                {sedangMemuat
+                  ? "Mengacak buku..."
+                  : modeRekomendasi
+                    ? "Acak Lagi"
+                    : "Temukan Buku Acak"}
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         {pesanError && (
@@ -400,386 +484,28 @@ export default function HalamanUtama() {
           </Text>
         )}
 
-        {(hasil.length > 0 ||
-          (sudahMencari && !sedangMemuat && !pesanError)) && (
+        {modeRekomendasi && (
           <View style={{ gap: 10 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
-            >
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: "700" }}>
-                Hasil Pencarian ({hasilTersortir.length})
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: filterTerbuka }}
-                accessibilityLabel={
-                  jumlahFilterAktif > 0
-                    ? `Filter, ${jumlahFilterAktif} aktif`
-                    : "Filter"
-                }
-                onPress={() => setFilterTerbuka((terbuka) => !terbuka)}
-                style={({ pressed }) => ({
-                  minHeight: 38,
+            <Text style={{ fontSize: 15, fontWeight: "700" }}>
+              Rekomendasi Acak ({bukuAcak.length})
+            </Text>
+            {sedangMemuat ? (
+              <View
+                accessibilityRole="progressbar"
+                style={{
+                  minHeight: 90,
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor:
-                    jumlahFilterAktif > 0 ? colors.accent : colors.border,
-                  backgroundColor:
-                    jumlahFilterAktif > 0
-                      ? colors.backgroundSelected
-                      : colors.backgroundElement,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Ionicons
-                  name="filter-outline"
-                  size={16}
-                  color={
-                    jumlahFilterAktif > 0 ? colors.accent : colors.textSecondary
-                  }
-                />
-                <Text
-                  style={{
-                    color: jumlahFilterAktif > 0 ? colors.accent : colors.text,
-                    fontSize: 13,
-                    fontWeight: "700",
-                  }}
-                >
-                  {jumlahFilterAktif > 0
-                    ? `Filter (${jumlahFilterAktif})`
-                    : "Filter"}
-                </Text>
-              </Pressable>
-            </View>
-
-            {filterTahunAktif && (
-              <View
-                style={{
-                  minHeight: 34,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
+                  justifyContent: "center",
+                  gap: 10,
                 }}
               >
-                <Text
-                  style={{
-                    color: colors.accent,
-                    fontSize: 13,
-                    fontWeight: "600",
-                  }}
-                >
-                  Tahun: {labelRentangTahun}
+                <ActivityIndicator color={colors.accent} />
+                <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                  Memuat rekomendasi buku...
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Hapus filter tahun"
-                  hitSlop={6}
-                  onPress={resetFilterTahun}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
-                >
-                  <Ionicons
-                    name="close"
-                    size={17}
-                    color={colors.textSecondary}
-                  />
-                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    Hapus
-                  </Text>
-                </Pressable>
               </View>
-            )}
-
-            {urutkanAktif && (
-              <View
-                style={{
-                  minHeight: 34,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.accent,
-                    fontSize: 13,
-                    fontWeight: "600",
-                  }}
-                >
-                  Urutkan:{" "}
-                  {
-                    PILIHAN_URUTKAN.find((item) => item.value === modeUrutkan)
-                      ?.label
-                  }
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Reset urutan ke relevansi"
-                  hitSlop={6}
-                  onPress={() => setModeUrutkan("relevansi")}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
-                >
-                  <Ionicons
-                    name="close"
-                    size={17}
-                    color={colors.textSecondary}
-                  />
-                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    Hapus
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-
-            {filterTerbuka && (
-              <View
-                style={{
-                  gap: 12,
-                  padding: 12,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.backgroundElement,
-                }}
-              >
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {(
-                    [
-                      { id: "tahun", label: "Tahun", aktif: filterTahunAktif },
-                      { id: "urutkan", label: "Urutkan", aktif: urutkanAktif },
-                    ] as const
-                  ).map((tab) => {
-                    const terpilih = tabFilter === tab.id;
-                    return (
-                      <Pressable
-                        key={tab.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: terpilih }}
-                        onPress={() => setTabFilter(tab.id)}
-                        style={({ pressed }) => ({
-                          minHeight: 38,
-                          flex: 1,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 6,
-                          borderRadius: 8,
-                          borderWidth: 1,
-                          borderColor:
-                            tab.aktif || terpilih
-                              ? colors.accent
-                              : colors.border,
-                          backgroundColor:
-                            tab.aktif || terpilih
-                              ? colors.backgroundSelected
-                              : colors.background,
-                          opacity: pressed ? 0.7 : 1,
-                        })}
-                      >
-                        {tab.id === "urutkan" && (
-                          <Ionicons
-                            name="swap-vertical-outline"
-                            size={16}
-                            color={
-                              tab.aktif || terpilih
-                                ? colors.accent
-                                : colors.textSecondary
-                            }
-                          />
-                        )}
-                        <Text
-                          style={{
-                            color:
-                              tab.aktif || terpilih
-                                ? colors.accent
-                                : colors.text,
-                            fontSize: 13,
-                            fontWeight: tab.aktif || terpilih ? "700" : "500",
-                          }}
-                        >
-                          {tab.label}
-                          {tab.aktif ? " (1)" : ""}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                {tabFilter === "tahun" ? (
-                  <>
-                    <View
-                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}
-                    >
-                      {["<2000", "2000–2010", "2011–2020", ">2020"].map(
-                        (preset) => {
-                          const terpilih = presetTahun === preset;
-                          return (
-                            <Pressable
-                              key={preset}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected: terpilih }}
-                              onPress={() => pilihPresetTahun(preset)}
-                              style={({ pressed }) => ({
-                                minHeight: 36,
-                                justifyContent: "center",
-                                paddingHorizontal: 10,
-                                borderRadius: 7,
-                                borderWidth: 1,
-                                borderColor: terpilih
-                                  ? colors.accent
-                                  : colors.border,
-                                backgroundColor: terpilih
-                                  ? colors.backgroundSelected
-                                  : colors.background,
-                                opacity: pressed ? 0.7 : 1,
-                              })}
-                            >
-                              <Text
-                                style={{
-                                  color: terpilih ? colors.accent : colors.text,
-                                  fontSize: 12,
-                                  fontWeight: terpilih ? "700" : "500",
-                                }}
-                              >
-                                {preset}
-                              </Text>
-                            </Pressable>
-                          );
-                        },
-                      )}
-                    </View>
-
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      <View style={{ flex: 1, gap: 5 }}>
-                        <Text
-                          style={{ color: colors.textSecondary, fontSize: 12 }}
-                        >
-                          Tahun minimal
-                        </Text>
-                        <TextInput
-                          accessibilityLabel="Tahun minimal"
-                          keyboardType="number-pad"
-                          onChangeText={ubahTahunMinimal}
-                          placeholder="0"
-                          placeholderTextColor={colors.textSecondary}
-                          value={tahunMinimal}
-                          style={{
-                            height: 40,
-                            paddingHorizontal: 10,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: 7,
-                            color: colors.text,
-                          }}
-                        />
-                      </View>
-                      <View style={{ flex: 1, gap: 5 }}>
-                        <Text
-                          style={{ color: colors.textSecondary, fontSize: 12 }}
-                        >
-                          Tahun maksimal
-                        </Text>
-                        <TextInput
-                          accessibilityLabel="Tahun maksimal"
-                          keyboardType="number-pad"
-                          onChangeText={ubahTahunMaksimal}
-                          placeholder="0"
-                          placeholderTextColor={colors.textSecondary}
-                          value={tahunMaksimal}
-                          style={{
-                            height: 40,
-                            paddingHorizontal: 10,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: 7,
-                            color: colors.text,
-                          }}
-                        />
-                      </View>
-                    </View>
-
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={!filterTahunAktif}
-                      onPress={resetFilterTahun}
-                      style={({ pressed }) => ({
-                        alignSelf: "flex-end",
-                        minHeight: 32,
-                        justifyContent: "center",
-                        opacity: !filterTahunAktif || pressed ? 0.55 : 1,
-                      })}
-                    >
-                      <Text
-                        style={{
-                          color: filterTahunAktif
-                            ? colors.accent
-                            : colors.textSecondary,
-                          fontSize: 12,
-                          fontWeight: "600",
-                        }}
-                      >
-                        Reset filter
-                      </Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <View style={{ gap: 4 }}>
-                    {PILIHAN_URUTKAN.map((pilihan) => {
-                      const terpilih = modeUrutkan === pilihan.value;
-                      return (
-                        <Pressable
-                          key={pilihan.value}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: terpilih }}
-                          onPress={() => setModeUrutkan(pilihan.value)}
-                          style={({ pressed }) => ({
-                            minHeight: 42,
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            paddingHorizontal: 10,
-                            borderRadius: 7,
-                            backgroundColor: terpilih
-                              ? colors.backgroundSelected
-                              : "transparent",
-                            opacity: pressed ? 0.7 : 1,
-                          })}
-                        >
-                          <Text
-                            style={{
-                              color: terpilih ? colors.accent : colors.text,
-                              fontSize: 13,
-                              fontWeight: terpilih ? "700" : "500",
-                            }}
-                          >
-                            {pilihan.label}
-                          </Text>
-                          {terpilih && (
-                            <Ionicons
-                              name="checkmark"
-                              size={18}
-                              color={colors.accent}
-                            />
-                          )}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            )}
-
-            {hasilTersortir.length > 0 ? (
+            ) : bukuAcak.length > 0 ? (
               <View
                 style={{
                   overflow: "hidden",
@@ -789,13 +515,12 @@ export default function HalamanUtama() {
                   backgroundColor: colors.backgroundElement,
                 }}
               >
-                {hasilTersortir.map((buku, index) => (
+                {bukuAcak.map((buku, index) => (
                   <View
-                    key={buku.key || `${buku.title}-${index}`}
+                    key={buku.key}
                     style={{
                       minHeight: 134,
-                      borderBottomWidth:
-                        index === hasilTersortir.length - 1 ? 0 : 1,
+                      borderBottomWidth: index === bukuAcak.length - 1 ? 0 : 1,
                       borderBottomColor: colors.border,
                     }}
                   >
@@ -803,15 +528,458 @@ export default function HalamanUtama() {
                   </View>
                 ))}
               </View>
-            ) : (
+            ) : !pesanError ? (
               <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-                {filterTahunAktif
-                  ? "Tidak ada buku yang cocok dengan rentang tahun ini."
-                  : "Tidak ada buku yang cocok dengan pencarian ini."}
+                Belum ada rekomendasi buku yang dapat ditampilkan.
               </Text>
-            )}
+            ) : null}
           </View>
         )}
+
+        {!modeRekomendasi &&
+          (hasil.length > 0 ||
+            (sudahMencari && !sedangMemuat && !pesanError)) && (
+            <View style={{ gap: 10 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: "700" }}>
+                  Hasil Pencarian ({hasilTersortir.length})
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: filterTerbuka }}
+                  accessibilityLabel={
+                    jumlahFilterAktif > 0
+                      ? `Filter, ${jumlahFilterAktif} aktif`
+                      : "Filter"
+                  }
+                  onPress={() => setFilterTerbuka((terbuka) => !terbuka)}
+                  style={({ pressed }) => ({
+                    minHeight: 38,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor:
+                      jumlahFilterAktif > 0 ? colors.accent : colors.border,
+                    backgroundColor:
+                      jumlahFilterAktif > 0
+                        ? colors.backgroundSelected
+                        : colors.backgroundElement,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <Ionicons
+                    name="filter-outline"
+                    size={16}
+                    color={
+                      jumlahFilterAktif > 0
+                        ? colors.accent
+                        : colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={{
+                      color:
+                        jumlahFilterAktif > 0 ? colors.accent : colors.text,
+                      fontSize: 13,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {jumlahFilterAktif > 0
+                      ? `Filter (${jumlahFilterAktif})`
+                      : "Filter"}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {filterTahunAktif && (
+                <View
+                  style={{
+                    minHeight: 34,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.accent,
+                      fontSize: 13,
+                      fontWeight: "600",
+                    }}
+                  >
+                    Tahun: {labelRentangTahun}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Hapus filter tahun"
+                    hitSlop={6}
+                    onPress={resetFilterTahun}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3,
+                    }}
+                  >
+                    <Ionicons
+                      name="close"
+                      size={17}
+                      color={colors.textSecondary}
+                    />
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      Hapus
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {urutkanAktif && (
+                <View
+                  style={{
+                    minHeight: 34,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.accent,
+                      fontSize: 13,
+                      fontWeight: "600",
+                    }}
+                  >
+                    Urutkan:{" "}
+                    {
+                      PILIHAN_URUTKAN.find((item) => item.value === modeUrutkan)
+                        ?.label
+                    }
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset urutan ke relevansi"
+                    hitSlop={6}
+                    onPress={() => setModeUrutkan("relevansi")}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3,
+                    }}
+                  >
+                    <Ionicons
+                      name="close"
+                      size={17}
+                      color={colors.textSecondary}
+                    />
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      Hapus
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {filterTerbuka && (
+                <View
+                  style={{
+                    gap: 12,
+                    padding: 12,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.backgroundElement,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {(
+                      [
+                        {
+                          id: "tahun",
+                          label: "Tahun",
+                          aktif: filterTahunAktif,
+                        },
+                        {
+                          id: "urutkan",
+                          label: "Urutkan",
+                          aktif: urutkanAktif,
+                        },
+                      ] as const
+                    ).map((tab) => {
+                      const terpilih = tabFilter === tab.id;
+                      return (
+                        <Pressable
+                          key={tab.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: terpilih }}
+                          onPress={() => setTabFilter(tab.id)}
+                          style={({ pressed }) => ({
+                            minHeight: 38,
+                            flex: 1,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor:
+                              tab.aktif || terpilih
+                                ? colors.accent
+                                : colors.border,
+                            backgroundColor:
+                              tab.aktif || terpilih
+                                ? colors.backgroundSelected
+                                : colors.background,
+                            opacity: pressed ? 0.7 : 1,
+                          })}
+                        >
+                          {tab.id === "urutkan" && (
+                            <Ionicons
+                              name="swap-vertical-outline"
+                              size={16}
+                              color={
+                                tab.aktif || terpilih
+                                  ? colors.accent
+                                  : colors.textSecondary
+                              }
+                            />
+                          )}
+                          <Text
+                            style={{
+                              color:
+                                tab.aktif || terpilih
+                                  ? colors.accent
+                                  : colors.text,
+                              fontSize: 13,
+                              fontWeight: tab.aktif || terpilih ? "700" : "500",
+                            }}
+                          >
+                            {tab.label}
+                            {tab.aktif ? " (1)" : ""}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {tabFilter === "tahun" ? (
+                    <>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          gap: 7,
+                        }}
+                      >
+                        {["<2000", "2000–2010", "2011–2020", ">2020"].map(
+                          (preset) => {
+                            const terpilih = presetTahun === preset;
+                            return (
+                              <Pressable
+                                key={preset}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: terpilih }}
+                                onPress={() => pilihPresetTahun(preset)}
+                                style={({ pressed }) => ({
+                                  minHeight: 36,
+                                  justifyContent: "center",
+                                  paddingHorizontal: 10,
+                                  borderRadius: 7,
+                                  borderWidth: 1,
+                                  borderColor: terpilih
+                                    ? colors.accent
+                                    : colors.border,
+                                  backgroundColor: terpilih
+                                    ? colors.backgroundSelected
+                                    : colors.background,
+                                  opacity: pressed ? 0.7 : 1,
+                                })}
+                              >
+                                <Text
+                                  style={{
+                                    color: terpilih
+                                      ? colors.accent
+                                      : colors.text,
+                                    fontSize: 12,
+                                    fontWeight: terpilih ? "700" : "500",
+                                  }}
+                                >
+                                  {preset}
+                                </Text>
+                              </Pressable>
+                            );
+                          },
+                        )}
+                      </View>
+
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <View style={{ flex: 1, gap: 5 }}>
+                          <Text
+                            style={{
+                              color: colors.textSecondary,
+                              fontSize: 12,
+                            }}
+                          >
+                            Tahun minimal
+                          </Text>
+                          <TextInput
+                            accessibilityLabel="Tahun minimal"
+                            keyboardType="number-pad"
+                            onChangeText={ubahTahunMinimal}
+                            placeholder="0"
+                            placeholderTextColor={colors.textSecondary}
+                            value={tahunMinimal}
+                            style={{
+                              height: 40,
+                              paddingHorizontal: 10,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              borderRadius: 7,
+                              color: colors.text,
+                            }}
+                          />
+                        </View>
+                        <View style={{ flex: 1, gap: 5 }}>
+                          <Text
+                            style={{
+                              color: colors.textSecondary,
+                              fontSize: 12,
+                            }}
+                          >
+                            Tahun maksimal
+                          </Text>
+                          <TextInput
+                            accessibilityLabel="Tahun maksimal"
+                            keyboardType="number-pad"
+                            onChangeText={ubahTahunMaksimal}
+                            placeholder="0"
+                            placeholderTextColor={colors.textSecondary}
+                            value={tahunMaksimal}
+                            style={{
+                              height: 40,
+                              paddingHorizontal: 10,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              borderRadius: 7,
+                              color: colors.text,
+                            }}
+                          />
+                        </View>
+                      </View>
+
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!filterTahunAktif}
+                        onPress={resetFilterTahun}
+                        style={({ pressed }) => ({
+                          alignSelf: "flex-end",
+                          minHeight: 32,
+                          justifyContent: "center",
+                          opacity: !filterTahunAktif || pressed ? 0.55 : 1,
+                        })}
+                      >
+                        <Text
+                          style={{
+                            color: filterTahunAktif
+                              ? colors.accent
+                              : colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: "600",
+                          }}
+                        >
+                          Reset filter
+                        </Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <View style={{ gap: 4 }}>
+                      {PILIHAN_URUTKAN.map((pilihan) => {
+                        const terpilih = modeUrutkan === pilihan.value;
+                        return (
+                          <Pressable
+                            key={pilihan.value}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: terpilih }}
+                            onPress={() => setModeUrutkan(pilihan.value)}
+                            style={({ pressed }) => ({
+                              minHeight: 42,
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              paddingHorizontal: 10,
+                              borderRadius: 7,
+                              backgroundColor: terpilih
+                                ? colors.backgroundSelected
+                                : "transparent",
+                              opacity: pressed ? 0.7 : 1,
+                            })}
+                          >
+                            <Text
+                              style={{
+                                color: terpilih ? colors.accent : colors.text,
+                                fontSize: 13,
+                                fontWeight: terpilih ? "700" : "500",
+                              }}
+                            >
+                              {pilihan.label}
+                            </Text>
+                            {terpilih && (
+                              <Ionicons
+                                name="checkmark"
+                                size={18}
+                                color={colors.accent}
+                              />
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {hasilTersortir.length > 0 ? (
+                <View
+                  style={{
+                    overflow: "hidden",
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.backgroundElement,
+                  }}
+                >
+                  {hasilTersortir.map((buku, index) => (
+                    <View
+                      key={buku.key || `${buku.title}-${index}`}
+                      style={{
+                        minHeight: 134,
+                        borderBottomWidth:
+                          index === hasilTersortir.length - 1 ? 0 : 1,
+                        borderBottomColor: colors.border,
+                      }}
+                    >
+                      <BookCard book={buku} />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                  {filterTahunAktif
+                    ? "Tidak ada buku yang cocok dengan rentang tahun ini."
+                    : "Tidak ada buku yang cocok dengan pencarian ini."}
+                </Text>
+              )}
+            </View>
+          )}
       </ScrollView>
     </SafeAreaView>
   );
