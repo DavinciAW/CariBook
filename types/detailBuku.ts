@@ -1,6 +1,7 @@
 export interface DetailBukuOpenLibrary {
   title: string;
   authorNames: string[];
+  authorProfiles: { id: string; name: string }[];
   firstPublishYear?: number;
   coverId?: number;
   description?: string;

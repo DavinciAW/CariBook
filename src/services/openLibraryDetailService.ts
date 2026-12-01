@@ -88,22 +88,32 @@ async function ambilJson(url: string): Promise<unknown> {
   return response.json();
 }
 
-async function namaPenulisDariKunci(keys: string[]): Promise<string[]> {
+async function profilPenulisDariKunci(
+  keys: string[],
+  fallbackNames: string[] = [],
+): Promise<{ id: string; name: string }[]> {
   const uniqueKeys = [...new Set(keys)].slice(0, 5);
   const results = await Promise.all(
-    uniqueKeys.map(async (key) => {
+    uniqueKeys.map(async (key, index) => {
       if (!/^\/authors\/[^/]+$/.test(key)) return undefined;
       try {
         const data = await ambilJson(`${BASE_URL}${key}.json`);
-        return isRecord(data) && typeof data.name === "string"
-          ? data.name
-          : undefined;
+        const id = key.slice("/authors/".length);
+        const name =
+          isRecord(data) && typeof data.name === "string"
+            ? data.name
+            : fallbackNames[index];
+        return name ? { id, name } : undefined;
       } catch {
-        return undefined;
+        const id = key.slice("/authors/".length);
+        const name = fallbackNames[index];
+        return name ? { id, name } : undefined;
       }
     }),
   );
-  return results.filter((name): name is string => Boolean(name));
+  return results.filter((author): author is { id: string; name: string } =>
+    Boolean(author),
+  );
 }
 
 export async function ambilDetailBuku(
@@ -133,7 +143,11 @@ export async function ambilDetailBuku(
         return typeof entry.author.key === "string" ? [entry.author.key] : [];
       })
     : [];
-  const authorNames = await namaPenulisDariKunci(authorKeys);
+  const authorProfiles = await profilPenulisDariKunci(
+    authorKeys,
+    fallback.authorNames,
+  );
+  const authorNames = authorProfiles.map((author) => author.name);
   const coverIds = Array.isArray(work.covers)
     ? work.covers
         .map(positiveNumber)
@@ -155,6 +169,7 @@ export async function ambilDetailBuku(
     title,
     authorNames:
       authorNames.length > 0 ? authorNames : (fallback.authorNames ?? []),
+    authorProfiles,
     firstPublishYear:
       fallback.firstPublishYear ?? yearFromDate(work.first_publish_date),
     coverId: fallback.coverId ?? coverIds[0],

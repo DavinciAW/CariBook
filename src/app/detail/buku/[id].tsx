@@ -11,8 +11,8 @@ import { ThemedText as Text } from "../../../components/themed-text";
 import { useFavoritBuku } from "../../../contexts/favorit-buku-context";
 import { useThemePreference } from "../../../contexts/theme-context";
 import {
-    ambilDetailBuku,
-    BukuTidakDitemukanError,
+  ambilDetailBuku,
+  BukuTidakDitemukanError,
 } from "../../../services/openLibraryDetailService";
 
 function nilaiParam(value?: string | string[]): string | undefined {
@@ -313,16 +313,93 @@ export default function DetailBukuScreen() {
                   >
                     {detail.title}
                   </Text>
-                  <Text
-                    style={{
-                      color: colors.textSecondary,
-                      fontSize: 15,
-                      lineHeight: 22,
-                      textAlign: "center",
-                    }}
-                  >
-                    {detail.authorNames.join(", ") || "Penulis tidak tersedia"}
-                  </Text>
+                  {detail.authorProfiles.length > 0 ? (
+                    <View style={{ alignItems: "center", gap: 8 }}>
+                      {detail.authorProfiles.map((author) => (
+                        <View
+                          key={author.id}
+                          style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 8,
+                          }}
+                        >
+                          <Pressable
+                            accessibilityRole="link"
+                            accessibilityLabel={`Buka profil ${author.name}`}
+                            onPress={() =>
+                              router.push({
+                                pathname: "/detail/author/[id]",
+                                params: { id: author.id, name: author.name },
+                              })
+                            }
+                          >
+                            <Text
+                              style={{
+                                color: colors.accent,
+                                fontSize: 15,
+                                lineHeight: 22,
+                                textAlign: "center",
+                                textDecorationLine: "underline",
+                              }}
+                            >
+                              {author.name}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Profil Author: ${author.name}`}
+                            onPress={() =>
+                              router.push({
+                                pathname: "/detail/author/[id]",
+                                params: { id: author.id, name: author.name },
+                              })
+                            }
+                            style={({ pressed }) => ({
+                              minHeight: 32,
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 5,
+                              paddingHorizontal: 9,
+                              borderRadius: 7,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              opacity: pressed ? 0.65 : 1,
+                            })}
+                          >
+                            <Ionicons
+                              name="person-outline"
+                              size={14}
+                              color={colors.accent}
+                            />
+                            <Text
+                              style={{
+                                color: colors.accent,
+                                fontSize: 12,
+                                fontWeight: "600",
+                              }}
+                            >
+                              Profil Author
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text
+                      style={{
+                        color: colors.textSecondary,
+                        fontSize: 15,
+                        lineHeight: 22,
+                        textAlign: "center",
+                      }}
+                    >
+                      {detail.authorNames.join(", ") ||
+                        "Penulis tidak tersedia"}
+                    </Text>
+                  )}
                 </View>
               </View>
 
