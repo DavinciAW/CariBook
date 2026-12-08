@@ -202,7 +202,7 @@ export default function HalamanUtama() {
     }
 
     try {
-      const buku = await cariBuku(kueriBersih);
+      const buku = await cariBuku(kueriBersih, 1);
       if (requestId === requestIdRef.current) setHasil(buku);
     } catch {
       if (requestId === requestIdRef.current) {

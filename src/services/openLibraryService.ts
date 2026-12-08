@@ -4,6 +4,10 @@ const BASE_URL = "https://openlibrary.org/search.json";
 const FIELDS_PENCARIAN =
   "key,title,author_name,first_publish_year,cover_i,edition_count";
 
+export const BATAS_BUKU_PER_HALAMAN = 20;
+export const BATAS_HALAMAN_PENCARIAN = 5;
+export const BATAS_BUKU_UNIK_PENCARIAN = 100;
+
 export interface KriteriaPencarianLanjutan {
   judul?: string;
   penulis?: string;
@@ -83,13 +87,67 @@ async function ambilHasilPencarian(
   return parseBuku(data);
 }
 
-export async function cariBuku(kueri: string): Promise<BukuOpenLibrary[]> {
+export async function cariBukuPerHalaman(
+  kueri: string,
+  halaman = 1,
+): Promise<BukuOpenLibrary[]> {
+  const halamanValid = Math.min(
+    BATAS_HALAMAN_PENCARIAN,
+    Math.max(1, Math.floor(halaman)),
+  );
   const params = new URLSearchParams({
     q: kueri,
     fields: FIELDS_PENCARIAN,
-    limit: "20",
+    limit: String(BATAS_BUKU_PER_HALAMAN),
+    page: String(halamanValid),
   });
-  return ambilHasilPencarian(params);
+  const kandidat = await ambilHasilPencarian(params);
+  const hasilUnik = new Map<string, BukuOpenLibrary>();
+
+  for (const buku of kandidat) {
+    const workId = buku.key?.match(/^\/works\/([^/]+)$/)?.[1];
+    if (!workId) continue;
+
+    const workKey = `/works/${workId}`;
+    if (!hasilUnik.has(workKey)) {
+      hasilUnik.set(workKey, { ...buku, key: workKey });
+    }
+  }
+
+  return Array.from(hasilUnik.values()).slice(0, BATAS_BUKU_PER_HALAMAN);
+}
+
+export async function cariBuku(
+  kueri: string,
+  halaman = 1,
+): Promise<BukuOpenLibrary[]> {
+  const halamanValid = Math.min(
+    BATAS_HALAMAN_PENCARIAN,
+    Math.max(1, Math.floor(halaman)),
+  );
+  const params = new URLSearchParams({
+    q: kueri,
+    fields: FIELDS_PENCARIAN,
+    limit: String(BATAS_BUKU_PER_HALAMAN),
+    page: String(halamanValid),
+  });
+  const kandidat = await ambilHasilPencarian(params);
+  const hasilUnik = new Map<string, BukuOpenLibrary>();
+
+  for (const buku of kandidat) {
+    const workId = buku.key?.match(/^\/works\/([^/]+)$/)?.[1];
+    if (!workId) continue;
+
+    const workKey = `/works/${workId}`;
+    if (!hasilUnik.has(workKey)) {
+      hasilUnik.set(workKey, { ...buku, key: workKey });
+    }
+  }
+
+  return Array.from(hasilUnik.values()).slice(
+    0,
+    BATAS_BUKU_PER_HALAMAN,
+  );
 }
 
 function escapeKueriSolr(value: string): string {
