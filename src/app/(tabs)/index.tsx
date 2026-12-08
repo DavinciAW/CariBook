@@ -45,6 +45,9 @@ export default function HalamanUtama() {
   const [hasil, setHasil] = useState<BukuOpenLibrary[]>([]);
   const [bukuAcak, setBukuAcak] = useState<BukuOpenLibrary[]>([]);
   const [modeRekomendasi, setModeRekomendasi] = useState(false);
+  const [pencarianLanjutanAktif, setPencarianLanjutanAktif] = useState(false);
+  const [pencarianLanjutanTerbuka, setPencarianLanjutanTerbuka] =
+    useState(true);
   const [sedangMemuat, setSedangMemuat] = useState(false);
   const [sudahMencari, setSudahMencari] = useState(false);
   const [pesanError, setPesanError] = useState<string | null>(null);
@@ -97,6 +100,9 @@ export default function HalamanUtama() {
           return modeUrutkan === "judul-az" ? perbandingan : -perbandingan;
         });
   const urutkanAktif = modeUrutkan !== "relevansi";
+  const hasilPencarianDitampilkan =
+    !modeRekomendasi &&
+    (hasil.length > 0 || (sudahMencari && !sedangMemuat && !pesanError));
   const jumlahFilterAktif = Number(filterTahunAktif) + Number(urutkanAktif);
   const labelRentangTahun =
     tahunMin > 0 && tahunMax > 0
@@ -113,6 +119,12 @@ export default function HalamanUtama() {
   function ubahTahunMaksimal(value: string) {
     setTahunMaksimal(value.replace(/\D/g, ""));
     setPresetTahun(null);
+  }
+
+  function ubahModePencarianLanjutan() {
+    const aktifBerikutnya = !pencarianLanjutanAktif;
+    setPencarianLanjutanAktif(aktifBerikutnya);
+    setPencarianLanjutanTerbuka(!aktifBerikutnya || !hasilPencarianDitampilkan);
   }
 
   function pilihPresetTahun(preset: string) {
@@ -267,215 +279,318 @@ export default function HalamanUtama() {
         </View>
 
         <View style={{ gap: 10 }}>
-          <View
-            style={{
-              minHeight: 54,
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: 14,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.backgroundElement,
-            }}
-          >
-            <Ionicons
-              name="search-outline"
-              size={19}
-              color={colors.textSecondary}
-            />
-            <TextInput
-              value={kueri}
-              onChangeText={ubahKueri}
-              onSubmitEditing={() => void cariBukuOpenLibrary()}
-              placeholder="Judul buku atau nama penulis"
-              accessibilityLabel="Cari judul buku atau nama penulis"
-              placeholderTextColor={colors.textSecondary}
-              selectionColor={colors.accent}
-              returnKeyType="search"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: 52,
-                paddingHorizontal: 11,
-                color: colors.text,
-                fontSize: 15,
-              }}
-            />
-          </View>
-          {kueri.length === 0 && riwayat.length > 0 && (
+          {pencarianLanjutanAktif ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                pencarianLanjutanTerbuka
+                  ? "Kolom pencarian lanjutan, tutup"
+                  : "Kolom pencarian lanjutan, buka"
+              }
+              accessibilityState={{ expanded: pencarianLanjutanTerbuka }}
+              onPress={() => setPencarianLanjutanTerbuka((terbuka) => !terbuka)}
+              style={({ pressed }) => ({
+                minHeight:
+                  hasilPencarianDitampilkan && !pencarianLanjutanTerbuka
+                    ? 54
+                    : 116,
+                justifyContent: "center",
+                gap: 7,
+                paddingHorizontal: 14,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.accent,
+                backgroundColor: colors.backgroundElement,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 9 }}
+              >
+                <Ionicons
+                  name="options-outline"
+                  size={19}
+                  color={colors.accent}
+                />
+                <Text style={{ color: colors.accent, fontWeight: "700" }}>
+                  Pencarian Lanjutan
+                </Text>
+                <Ionicons
+                  name={
+                    pencarianLanjutanTerbuka
+                      ? "chevron-up-outline"
+                      : "chevron-down-outline"
+                  }
+                  size={17}
+                  color={colors.textSecondary}
+                />
+              </View>
+              {pencarianLanjutanTerbuka && (
+                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+                  Kolom pencarian lanjutan akan tersedia di tahap berikutnya.
+                </Text>
+              )}
+            </Pressable>
+          ) : (
             <View
               style={{
-                overflow: "hidden",
-                borderRadius: 10,
+                minHeight: 54,
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: 14,
+                borderRadius: 12,
                 borderWidth: 1,
                 borderColor: colors.border,
                 backgroundColor: colors.backgroundElement,
               }}
             >
+              <Ionicons
+                name="search-outline"
+                size={19}
+                color={colors.textSecondary}
+              />
+              <TextInput
+                value={kueri}
+                onChangeText={ubahKueri}
+                onSubmitEditing={() => void cariBukuOpenLibrary()}
+                placeholder="Judul buku atau nama penulis"
+                accessibilityLabel="Cari judul buku atau nama penulis"
+                placeholderTextColor={colors.textSecondary}
+                selectionColor={colors.accent}
+                returnKeyType="search"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: 52,
+                  paddingHorizontal: 11,
+                  color: colors.text,
+                  fontSize: 15,
+                }}
+              />
+            </View>
+          )}
+          {!pencarianLanjutanAktif &&
+            kueri.length === 0 &&
+            riwayat.length > 0 && (
               <View
                 style={{
-                  minHeight: 44,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingHorizontal: 12,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
+                  overflow: "hidden",
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.backgroundElement,
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: "700" }}>
-                  Pencarian terakhir
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Hapus semua riwayat pencarian"
-                  hitSlop={8}
-                  onPress={() => void hapusSemuaRiwayat()}
-                >
-                  <Text style={{ color: colors.danger, fontSize: 12 }}>
-                    Hapus Riwayat
-                  </Text>
-                </Pressable>
-              </View>
-              {riwayat.map((item, index) => (
                 <View
-                  key={item}
                   style={{
-                    minHeight: 46,
+                    minHeight: 44,
                     flexDirection: "row",
                     alignItems: "center",
-                    borderBottomWidth: index === riwayat.length - 1 ? 0 : 1,
+                    justifyContent: "space-between",
+                    paddingHorizontal: 12,
+                    borderBottomWidth: 1,
                     borderBottomColor: colors.border,
                   }}
                 >
+                  <Text style={{ fontSize: 13, fontWeight: "700" }}>
+                    Pencarian terakhir
+                  </Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Cari lagi ${item}`}
-                    onPress={() => {
-                      setKueri(item);
-                      void cariBukuOpenLibrary(item);
-                    }}
-                    style={({ pressed }) => ({
-                      flex: 1,
-                      minWidth: 0,
+                    accessibilityLabel="Hapus semua riwayat pencarian"
+                    hitSlop={8}
+                    onPress={() => void hapusSemuaRiwayat()}
+                  >
+                    <Text style={{ color: colors.danger, fontSize: 12 }}>
+                      Hapus Riwayat
+                    </Text>
+                  </Pressable>
+                </View>
+                {riwayat.map((item, index) => (
+                  <View
+                    key={item}
+                    style={{
                       minHeight: 46,
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 10,
-                      paddingHorizontal: 12,
-                      opacity: pressed ? 0.65 : 1,
-                    })}
+                      borderBottomWidth: index === riwayat.length - 1 ? 0 : 1,
+                      borderBottomColor: colors.border,
+                    }}
                   >
-                    <Ionicons
-                      name="time-outline"
-                      size={16}
-                      color={colors.textSecondary}
-                    />
-                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
-                      {item}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Hapus ${item} dari riwayat`}
-                    hitSlop={8}
-                    onPress={() => void hapusDariRiwayat(item)}
-                    style={({ pressed }) => ({
-                      width: 42,
-                      height: 44,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      opacity: pressed ? 0.6 : 1,
-                    })}
-                  >
-                    <Ionicons
-                      name="close"
-                      size={18}
-                      color={colors.textSecondary}
-                    />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          )}
-          <Pressable
-            accessibilityRole="button"
-            disabled={sedangMemuat}
-            onPress={() => void cariBukuOpenLibrary()}
-            style={({ pressed }) => ({
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              borderRadius: 10,
-              backgroundColor: colors.accent,
-              opacity: pressed || sedangMemuat ? 0.72 : 1,
-            })}
-          >
-            {sedangMemuat ? (
-              <ActivityIndicator color={colors.backgroundElement} />
-            ) : (
-              <Ionicons
-                name="search-outline"
-                size={17}
-                color={colors.backgroundElement}
-              />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cari lagi ${item}`}
+                      onPress={() => {
+                        setKueri(item);
+                        void cariBukuOpenLibrary(item);
+                      }}
+                      style={({ pressed }) => ({
+                        flex: 1,
+                        minWidth: 0,
+                        minHeight: 46,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 10,
+                        paddingHorizontal: 12,
+                        opacity: pressed ? 0.65 : 1,
+                      })}
+                    >
+                      <Ionicons
+                        name="time-outline"
+                        size={16}
+                        color={colors.textSecondary}
+                      />
+                      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+                        {item}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Hapus ${item} dari riwayat`}
+                      hitSlop={8}
+                      onPress={() => void hapusDariRiwayat(item)}
+                      style={({ pressed }) => ({
+                        width: 42,
+                        height: 44,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Ionicons
+                        name="close"
+                        size={18}
+                        color={colors.textSecondary}
+                      />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
             )}
-            <Text
-              style={{
-                color: colors.backgroundElement,
-                fontSize: 14,
-                fontWeight: "700",
-              }}
-            >
-              {sedangMemuat ? "Mencari..." : "Cari"}
-            </Text>
-          </Pressable>
-          {kueri.trim().length === 0 && (
+          {!pencarianLanjutanAktif && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={
-                modeRekomendasi
-                  ? "Acak lagi rekomendasi buku"
-                  : "Temukan buku acak"
-              }
               disabled={sedangMemuat}
-              onPress={() => void temukanBukuAcak()}
+              onPress={() => void cariBukuOpenLibrary()}
               style={({ pressed }) => ({
-                minHeight: 46,
+                minHeight: 48,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 8,
                 borderRadius: 10,
-                borderWidth: 1,
-                borderColor: colors.accent,
-                backgroundColor: colors.backgroundElement,
-                opacity: pressed || sedangMemuat ? 0.65 : 1,
+                backgroundColor: colors.accent,
+                opacity: pressed || sedangMemuat ? 0.72 : 1,
               })}
             >
-              <Ionicons
-                name="shuffle-outline"
-                size={18}
-                color={colors.accent}
-              />
+              {sedangMemuat ? (
+                <ActivityIndicator color={colors.backgroundElement} />
+              ) : (
+                <Ionicons
+                  name="search-outline"
+                  size={17}
+                  color={colors.backgroundElement}
+                />
+              )}
               <Text
                 style={{
-                  color: colors.accent,
+                  color: colors.backgroundElement,
                   fontSize: 14,
                   fontWeight: "700",
                 }}
               >
-                {sedangMemuat
-                  ? "Mengacak buku..."
-                  : modeRekomendasi
-                    ? "Acak Lagi"
-                    : "Temukan Buku Acak"}
+                {sedangMemuat ? "Mencari..." : "Cari"}
               </Text>
             </Pressable>
           )}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: pencarianLanjutanAktif }}
+              onPress={ubahModePencarianLanjutan}
+              style={({ pressed }) => ({
+                minHeight: 46,
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                paddingHorizontal: 8,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: pencarianLanjutanAktif
+                  ? colors.accent
+                  : colors.border,
+                backgroundColor: pencarianLanjutanAktif
+                  ? colors.backgroundSelected
+                  : colors.backgroundElement,
+                opacity: pressed ? 0.65 : 1,
+              })}
+            >
+              <Ionicons
+                name="options-outline"
+                size={17}
+                color={pencarianLanjutanAktif ? colors.accent : colors.text}
+              />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: pencarianLanjutanAktif ? colors.accent : colors.text,
+                  fontSize: 12,
+                  fontWeight: "700",
+                }}
+              >
+                {pencarianLanjutanAktif
+                  ? "Tutup Lanjutan"
+                  : "Pencarian Lanjutan"}
+              </Text>
+            </Pressable>
+            {kueri.trim().length === 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  modeRekomendasi
+                    ? "Acak lagi rekomendasi buku"
+                    : "Temukan buku acak"
+                }
+                disabled={sedangMemuat}
+                onPress={() => void temukanBukuAcak()}
+                style={({ pressed }) => ({
+                  minHeight: 46,
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  paddingHorizontal: 8,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.accent,
+                  backgroundColor: colors.backgroundElement,
+                  opacity: pressed || sedangMemuat ? 0.65 : 1,
+                })}
+              >
+                <Ionicons
+                  name="shuffle-outline"
+                  size={18}
+                  color={colors.accent}
+                />
+                <Text
+                  style={{
+                    color: colors.accent,
+                    fontSize: 12,
+                    fontWeight: "700",
+                  }}
+                >
+                  {sedangMemuat
+                    ? "Mengacak buku..."
+                    : modeRekomendasi
+                      ? "Acak Lagi"
+                      : "Temukan Buku Acak"}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
 
         {pesanError && (
