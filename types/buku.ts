@@ -5,6 +5,7 @@ export interface BukuOpenLibrary {
   first_publish_year?: number;
   cover_i?: number;
   edition_count?: number;
+  language?: string[];
 }
 
 export interface BukuFavorit extends BukuOpenLibrary {

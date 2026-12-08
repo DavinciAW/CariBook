@@ -1,6 +1,15 @@
 import { BukuOpenLibrary } from "../../types/buku";
 
 const BASE_URL = "https://openlibrary.org/search.json";
+const FIELDS_PENCARIAN =
+  "key,title,author_name,first_publish_year,cover_i,edition_count";
+
+export interface KriteriaPencarianLanjutan {
+  judul?: string;
+  penulis?: string;
+  isbn?: string;
+  bahasa?: "ind" | "eng" | "jpn" | "chi" | "lainnya";
+}
 
 interface ResponsPencarianOpenLibrary {
   docs?: unknown;
@@ -40,6 +49,11 @@ function parseBuku(data: ResponsPencarianOpenLibrary): BukuOpenLibrary[] {
           Number.isFinite(record.edition_count)
             ? record.edition_count
             : undefined,
+        language: Array.isArray(record.language)
+          ? record.language.filter(
+              (language): language is string => typeof language === "string",
+            )
+          : undefined,
       },
     ];
   });
@@ -60,7 +74,57 @@ async function ambilHasilPencarian(
 export async function cariBuku(kueri: string): Promise<BukuOpenLibrary[]> {
   const params = new URLSearchParams({
     q: kueri,
-    fields: "key,title,author_name,first_publish_year,cover_i,edition_count",
+    fields: FIELDS_PENCARIAN,
+    limit: "20",
+  });
+  return ambilHasilPencarian(params);
+}
+
+function escapeKueriSolr(value: string): string {
+  return value.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, "\\$&");
+}
+
+export async function cariBukuLanjutan(
+  kriteria: KriteriaPencarianLanjutan,
+): Promise<BukuOpenLibrary[]> {
+  const klausa: string[] = [];
+  const judul = kriteria.judul?.trim();
+  const penulis = kriteria.penulis?.trim();
+  const isbn = kriteria.isbn?.replace(/[\s-]/g, "");
+
+  if (judul) klausa.push(`title:"${escapeKueriSolr(judul)}"`);
+  if (penulis) klausa.push(`author:"${escapeKueriSolr(penulis)}"`);
+  if (isbn) klausa.push(`isbn:${escapeKueriSolr(isbn)}`);
+
+  if (kriteria.bahasa && kriteria.bahasa !== "lainnya") {
+    klausa.push(`language:${kriteria.bahasa}`);
+  } else if (kriteria.bahasa === "lainnya") {
+    const filterBahasaLain =
+      "-language:ind AND -language:eng AND -language:jpn AND -language:chi";
+    if (klausa.length > 0) klausa.push(filterBahasaLain);
+
+    if (klausa.length === 0) {
+      const params = new URLSearchParams({
+        q: "*:*",
+        sort: "random",
+        fields: `${FIELDS_PENCARIAN},language`,
+        limit: "100",
+      });
+      const kandidat = await ambilHasilPencarian(params);
+      const bahasaUtama = new Set(["ind", "eng", "jpn", "chi"]);
+      return kandidat
+        .filter(
+          (buku) =>
+            buku.language?.some((language) => !bahasaUtama.has(language)) ??
+            false,
+        )
+        .slice(0, 20);
+    }
+  }
+
+  const params = new URLSearchParams({
+    q: klausa.join(" AND "),
+    fields: FIELDS_PENCARIAN,
     limit: "20",
   });
   return ambilHasilPencarian(params);
