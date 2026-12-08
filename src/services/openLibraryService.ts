@@ -22,12 +22,26 @@ function parseBuku(data: ResponsPencarianOpenLibrary): BukuOpenLibrary[] {
     if (!item || typeof item !== "object") return [];
 
     const record = item as Record<string, unknown>;
-    if (typeof record.title !== "string") return [];
+    const edisiContainer = record.editions;
+    const edisiPertama =
+      edisiContainer && typeof edisiContainer === "object"
+        ? (edisiContainer as { docs?: unknown }).docs
+        : undefined;
+    const edisiTerpilih =
+      Array.isArray(edisiPertama) && edisiPertama[0]
+        ? (edisiPertama[0] as Record<string, unknown>)
+        : undefined;
+    const judul =
+      typeof edisiTerpilih?.title === "string"
+        ? edisiTerpilih.title
+        : record.title;
+    const coverId = edisiTerpilih?.cover_i ?? record.cover_i;
+    if (typeof judul !== "string") return [];
 
     return [
       {
         key: typeof record.key === "string" ? record.key : undefined,
-        title: record.title,
+        title: judul,
         author_name: Array.isArray(record.author_name)
           ? record.author_name.filter(
               (author): author is string => typeof author === "string",
@@ -39,10 +53,8 @@ function parseBuku(data: ResponsPencarianOpenLibrary): BukuOpenLibrary[] {
             ? record.first_publish_year
             : undefined,
         cover_i:
-          typeof record.cover_i === "number" &&
-          Number.isFinite(record.cover_i) &&
-          record.cover_i > 0
-            ? record.cover_i
+          typeof coverId === "number" && Number.isFinite(coverId) && coverId > 0
+            ? coverId
             : undefined,
         edition_count:
           typeof record.edition_count === "number" &&
@@ -124,9 +136,16 @@ export async function cariBukuLanjutan(
 
   const params = new URLSearchParams({
     q: klausa.join(" AND "),
-    fields: FIELDS_PENCARIAN,
+    fields: kriteria.bahasa ? `${FIELDS_PENCARIAN},editions` : FIELDS_PENCARIAN,
     limit: "20",
   });
+  if (
+    kriteria.bahasa &&
+    klausa.length === 1 &&
+    klausa[0].startsWith("language:")
+  ) {
+    params.set("sort", "random");
+  }
   return ambilHasilPencarian(params);
 }
 
