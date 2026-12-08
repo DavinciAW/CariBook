@@ -11,6 +11,7 @@ export const BATAS_BUKU_UNIK_PENCARIAN = 100;
 export interface KriteriaPencarianLanjutan {
   judul?: string;
   penulis?: string;
+  penerbit?: string;
   isbn?: string;
   bahasa?: "ind" | "eng" | "jpn" | "chi" | "lainnya";
 }
@@ -87,6 +88,44 @@ async function ambilHasilPencarian(
   return parseBuku(data);
 }
 
+async function ambilKumpulanTerbatas(
+  buatParams: (halaman: number) => URLSearchParams,
+): Promise<BukuOpenLibrary[]> {
+  const hasilUnik = new Map<string, BukuOpenLibrary>();
+
+  for (let halaman = 1; halaman <= BATAS_HALAMAN_PENCARIAN; halaman += 1) {
+    const kandidat = await ambilHasilPencarian(buatParams(halaman));
+    if (kandidat.length === 0) break;
+
+    for (const buku of kandidat) {
+      const workId = buku.key?.match(/^\/works\/([^/]+)$/)?.[1];
+      if (!workId) continue;
+
+      const workKey = `/works/${workId}`;
+      if (!hasilUnik.has(workKey)) {
+        hasilUnik.set(workKey, { ...buku, key: workKey });
+      }
+      if (hasilUnik.size >= BATAS_BUKU_UNIK_PENCARIAN) break;
+    }
+
+    if (hasilUnik.size >= BATAS_BUKU_UNIK_PENCARIAN) break;
+  }
+
+  return Array.from(hasilUnik.values());
+}
+
+export async function cariBuku(kueri: string): Promise<BukuOpenLibrary[]> {
+  return ambilKumpulanTerbatas(
+    (halaman) =>
+      new URLSearchParams({
+        q: kueri,
+        fields: FIELDS_PENCARIAN,
+        limit: String(BATAS_BUKU_PER_HALAMAN),
+        page: String(halaman),
+      }),
+  );
+}
+
 export async function cariBukuPerHalaman(
   kueri: string,
   halaman = 1,
@@ -117,39 +156,6 @@ export async function cariBukuPerHalaman(
   return Array.from(hasilUnik.values()).slice(0, BATAS_BUKU_PER_HALAMAN);
 }
 
-export async function cariBuku(
-  kueri: string,
-  halaman = 1,
-): Promise<BukuOpenLibrary[]> {
-  const halamanValid = Math.min(
-    BATAS_HALAMAN_PENCARIAN,
-    Math.max(1, Math.floor(halaman)),
-  );
-  const params = new URLSearchParams({
-    q: kueri,
-    fields: FIELDS_PENCARIAN,
-    limit: String(BATAS_BUKU_PER_HALAMAN),
-    page: String(halamanValid),
-  });
-  const kandidat = await ambilHasilPencarian(params);
-  const hasilUnik = new Map<string, BukuOpenLibrary>();
-
-  for (const buku of kandidat) {
-    const workId = buku.key?.match(/^\/works\/([^/]+)$/)?.[1];
-    if (!workId) continue;
-
-    const workKey = `/works/${workId}`;
-    if (!hasilUnik.has(workKey)) {
-      hasilUnik.set(workKey, { ...buku, key: workKey });
-    }
-  }
-
-  return Array.from(hasilUnik.values()).slice(
-    0,
-    BATAS_BUKU_PER_HALAMAN,
-  );
-}
-
 function escapeKueriSolr(value: string): string {
   return value.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, "\\$&");
 }
@@ -160,10 +166,12 @@ export async function cariBukuLanjutan(
   const klausa: string[] = [];
   const judul = kriteria.judul?.trim();
   const penulis = kriteria.penulis?.trim();
+  const penerbit = kriteria.penerbit?.trim();
   const isbn = kriteria.isbn?.replace(/[\s-]/g, "");
 
   if (judul) klausa.push(`title:"${escapeKueriSolr(judul)}"`);
   if (penulis) klausa.push(`author:"${escapeKueriSolr(penulis)}"`);
+  if (penerbit) klausa.push(`publisher:"${escapeKueriSolr(penerbit)}"`);
   if (isbn) klausa.push(`isbn:${escapeKueriSolr(isbn)}`);
 
   if (kriteria.bahasa && kriteria.bahasa !== "lainnya") {
@@ -174,37 +182,46 @@ export async function cariBukuLanjutan(
     if (klausa.length > 0) klausa.push(filterBahasaLain);
 
     if (klausa.length === 0) {
-      const params = new URLSearchParams({
-        q: "*:*",
-        sort: "random",
-        fields: `${FIELDS_PENCARIAN},language`,
-        limit: "100",
-      });
-      const kandidat = await ambilHasilPencarian(params);
+      const kandidat = await ambilKumpulanTerbatas(
+        (halaman) =>
+          new URLSearchParams({
+            q: "*:*",
+            sort: "random",
+            fields: `${FIELDS_PENCARIAN},language`,
+            limit: String(BATAS_BUKU_PER_HALAMAN),
+            page: String(halaman),
+          }),
+      );
       const bahasaUtama = new Set(["ind", "eng", "jpn", "chi"]);
-      return kandidat
-        .filter(
-          (buku) =>
-            buku.language?.some((language) => !bahasaUtama.has(language)) ??
-            false,
-        )
-        .slice(0, 20);
+      return kandidat.filter(
+        (buku) =>
+          buku.language?.some((language) => !bahasaUtama.has(language)) ??
+          false,
+      );
     }
   }
 
-  const params = new URLSearchParams({
-    q: klausa.join(" AND "),
-    fields: kriteria.bahasa ? `${FIELDS_PENCARIAN},editions` : FIELDS_PENCARIAN,
-    limit: "20",
+  const query = klausa.join(" AND ");
+  const hasil = await ambilKumpulanTerbatas((halaman) => {
+    const params = new URLSearchParams({
+      q: query,
+      fields: kriteria.bahasa
+        ? `${FIELDS_PENCARIAN},editions`
+        : FIELDS_PENCARIAN,
+      limit: String(BATAS_BUKU_PER_HALAMAN),
+      page: String(halaman),
+    });
+    if (
+      kriteria.bahasa &&
+      klausa.length === 1 &&
+      klausa[0].startsWith("language:")
+    ) {
+      params.set("sort", "random");
+    }
+    return params;
   });
-  if (
-    kriteria.bahasa &&
-    klausa.length === 1 &&
-    klausa[0].startsWith("language:")
-  ) {
-    params.set("sort", "random");
-  }
-  return ambilHasilPencarian(params);
+
+  return hasil;
 }
 
 export async function ambilRekomendasiBukuAcak(): Promise<BukuOpenLibrary[]> {

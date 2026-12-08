@@ -15,6 +15,7 @@ import { ThemedText as Text } from "../../components/themed-text";
 import { useThemePreference } from "../../contexts/theme-context";
 import {
   ambilRekomendasiBukuAcak,
+  BATAS_BUKU_PER_HALAMAN,
   cariBuku,
   cariBukuLanjutan,
 } from "../../services/openLibraryService";
@@ -60,6 +61,7 @@ export default function HalamanUtama() {
     useState(true);
   const [judulLanjutan, setJudulLanjutan] = useState("");
   const [penulisLanjutan, setPenulisLanjutan] = useState("");
+  const [penerbitLanjutan, setPenerbitLanjutan] = useState("");
   const [isbnLanjutan, setIsbnLanjutan] = useState("");
   const [bahasaLanjutan, setBahasaLanjutan] =
     useState<(typeof PILIHAN_BAHASA)[number]["value"]>("semua");
@@ -75,6 +77,7 @@ export default function HalamanUtama() {
   const [presetTahun, setPresetTahun] = useState<string | null>(null);
   const [tabFilter, setTabFilter] = useState<"tahun" | "urutkan">("tahun");
   const [modeUrutkan, setModeUrutkan] = useState<ModeUrutkan>("relevansi");
+  const [halamanAktif, setHalamanAktif] = useState(1);
   const requestIdRef = useRef(0);
   const tahunMin = Number(tahunMinimal) || 0;
   const tahunMax = Number(tahunMaksimal) || 0;
@@ -117,6 +120,16 @@ export default function HalamanUtama() {
           return modeUrutkan === "judul-az" ? perbandingan : -perbandingan;
         });
   const urutkanAktif = modeUrutkan !== "relevansi";
+  const jumlahHalaman = Math.max(
+    1,
+    Math.ceil(hasilTersortir.length / BATAS_BUKU_PER_HALAMAN),
+  );
+  const halamanSaatIni = Math.min(halamanAktif, jumlahHalaman);
+  const indeksAwal = (halamanSaatIni - 1) * BATAS_BUKU_PER_HALAMAN;
+  const hasilHalaman = hasilTersortir.slice(
+    indeksAwal,
+    indeksAwal + BATAS_BUKU_PER_HALAMAN,
+  );
   const hasilPencarianDitampilkan =
     !modeRekomendasi &&
     (hasil.length > 0 || (sudahMencari && !sedangMemuat && !pesanError));
@@ -131,11 +144,13 @@ export default function HalamanUtama() {
   function ubahTahunMinimal(value: string) {
     setTahunMinimal(value.replace(/\D/g, ""));
     setPresetTahun(null);
+    setHalamanAktif(1);
   }
 
   function ubahTahunMaksimal(value: string) {
     setTahunMaksimal(value.replace(/\D/g, ""));
     setPresetTahun(null);
+    setHalamanAktif(1);
   }
 
   function ubahModePencarianLanjutan() {
@@ -146,6 +161,7 @@ export default function HalamanUtama() {
 
   function pilihPresetTahun(preset: string) {
     setPresetTahun(preset);
+    setHalamanAktif(1);
     if (preset === "<2000") {
       setTahunMinimal("0");
       setTahunMaksimal("1999");
@@ -165,6 +181,7 @@ export default function HalamanUtama() {
     setTahunMinimal("0");
     setTahunMaksimal("0");
     setPresetTahun(null);
+    setHalamanAktif(1);
   }
 
   useEffect(() => {
@@ -192,6 +209,7 @@ export default function HalamanUtama() {
     }
 
     const requestId = ++requestIdRef.current;
+    setHalamanAktif(1);
     setSedangMemuat(true);
     setSudahMencari(true);
     setPesanError(null);
@@ -202,7 +220,7 @@ export default function HalamanUtama() {
     }
 
     try {
-      const buku = await cariBuku(kueriBersih, 1);
+      const buku = await cariBuku(kueriBersih);
       if (requestId === requestIdRef.current) setHasil(buku);
     } catch {
       if (requestId === requestIdRef.current) {
@@ -219,15 +237,17 @@ export default function HalamanUtama() {
   async function cariBukuDenganKriteriaLanjutan() {
     const judul = judulLanjutan.trim();
     const penulis = penulisLanjutan.trim();
+    const penerbit = penerbitLanjutan.trim();
     const isbn = isbnLanjutan.replace(/[\s-]/g, "");
     const bahasa = bahasaLanjutan === "semua" ? undefined : bahasaLanjutan;
 
-    if (!judul && !penulis && !isbn && !bahasa) {
+    if (!judul && !penulis && !penerbit && !isbn && !bahasa) {
       setPesanValidasiLanjutan("Isi setidaknya satu kolom pencarian.");
       return;
     }
 
     const requestId = ++requestIdRef.current;
+    setHalamanAktif(1);
     setPesanValidasiLanjutan("");
     setModeRekomendasi(false);
     setBukuAcak([]);
@@ -239,6 +259,7 @@ export default function HalamanUtama() {
       const buku = await cariBukuLanjutan({
         judul,
         penulis,
+        penerbit,
         isbn,
         bahasa,
       });
@@ -404,6 +425,13 @@ export default function HalamanUtama() {
                       value: penulisLanjutan,
                       onChangeText: setPenulisLanjutan,
                       accessibilityLabel: "Nama penulis",
+                    },
+                    {
+                      label: "Penerbit",
+                      placeholder: "cth: Gramedia",
+                      value: penerbitLanjutan,
+                      onChangeText: setPenerbitLanjutan,
+                      accessibilityLabel: "Penerbit",
                     },
                     {
                       label: "ISBN",
@@ -1112,7 +1140,10 @@ export default function HalamanUtama() {
                     accessibilityRole="button"
                     accessibilityLabel="Reset urutan ke relevansi"
                     hitSlop={6}
-                    onPress={() => setModeUrutkan("relevansi")}
+                    onPress={() => {
+                      setModeUrutkan("relevansi");
+                      setHalamanAktif(1);
+                    }}
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
@@ -1351,7 +1382,10 @@ export default function HalamanUtama() {
                             key={pilihan.value}
                             accessibilityRole="radio"
                             accessibilityState={{ checked: terpilih }}
-                            onPress={() => setModeUrutkan(pilihan.value)}
+                            onPress={() => {
+                              setModeUrutkan(pilihan.value);
+                              setHalamanAktif(1);
+                            }}
                             style={({ pressed }) => ({
                               minHeight: 42,
                               flexDirection: "row",
@@ -1389,7 +1423,7 @@ export default function HalamanUtama() {
                 </View>
               )}
 
-              {hasilTersortir.length > 0 ? (
+              {hasilHalaman.length > 0 ? (
                 <View
                   style={{
                     overflow: "hidden",
@@ -1399,13 +1433,13 @@ export default function HalamanUtama() {
                     backgroundColor: colors.backgroundElement,
                   }}
                 >
-                  {hasilTersortir.map((buku, index) => (
+                  {hasilHalaman.map((buku, index) => (
                     <View
                       key={buku.key || `${buku.title}-${index}`}
                       style={{
                         minHeight: 134,
                         borderBottomWidth:
-                          index === hasilTersortir.length - 1 ? 0 : 1,
+                          index === hasilHalaman.length - 1 ? 0 : 1,
                         borderBottomColor: colors.border,
                       }}
                     >
@@ -1422,6 +1456,84 @@ export default function HalamanUtama() {
               )}
             </View>
           )}
+        {hasilTersortir.length > BATAS_BUKU_PER_HALAMAN && (
+          <View
+            style={{
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Halaman sebelumnya"
+              disabled={halamanSaatIni <= 1}
+              onPress={() =>
+                setHalamanAktif((halaman) => Math.max(1, halaman - 1))
+              }
+              style={({ pressed }) => ({
+                minWidth: 112,
+                minHeight: 42,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.backgroundElement,
+                opacity: halamanSaatIni <= 1 || pressed ? 0.45 : 1,
+              })}
+            >
+              <Ionicons name="chevron-back" size={17} color={colors.text} />
+              <Text style={{ fontSize: 13, fontWeight: "700" }}>
+                Sebelumnya
+              </Text>
+            </Pressable>
+
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: colors.accent,
+                fontSize: 13,
+                fontWeight: "700",
+              }}
+            >
+              {halamanSaatIni} / {jumlahHalaman}
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Halaman selanjutnya"
+              disabled={halamanSaatIni >= jumlahHalaman}
+              onPress={() =>
+                setHalamanAktif((halaman) =>
+                  Math.min(jumlahHalaman, halaman + 1),
+                )
+              }
+              style={({ pressed }) => ({
+                minWidth: 112,
+                minHeight: 42,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.backgroundElement,
+                opacity: halamanSaatIni >= jumlahHalaman || pressed ? 0.45 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 13, fontWeight: "700" }}>
+                Selanjutnya
+              </Text>
+              <Ionicons name="chevron-forward" size={17} color={colors.text} />
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
