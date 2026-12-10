@@ -5,12 +5,16 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BukuOpenLibrary } from "../../../../types/buku";
-import { DetailBukuOpenLibrary } from "../../../../types/detailBuku";
+import {
+  DetailBukuOpenLibrary,
+  StatusBacaBuku,
+} from "../../../../types/detailBuku";
 import KonfirmasiHapusFavorit from "../../../components/KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "../../../components/themed-text";
 import { useFavoritBuku } from "../../../contexts/favorit-buku-context";
 import { useThemePreference } from "../../../contexts/theme-context";
 import {
+  ambilStatusBaca,
   ambilDetailBuku,
   BukuTidakDitemukanError,
 } from "../../../services/openLibraryDetailService";
@@ -22,6 +26,23 @@ function nilaiParam(value?: string | string[]): string | undefined {
 function tahunParam(value?: string | string[]): number | undefined {
   const parsed = Number(nilaiParam(value));
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function labelStatusBaca(status: StatusBacaBuku): string {
+  const labels: Record<StatusBacaBuku, string> = {
+    fullAccess: "Full Access — dapat dibaca tanpa peminjaman",
+    lendable: "Lendable — tersedia untuk dipinjam",
+    checkedOut: "Checked Out — sedang dipinjam",
+    unavailable: "Unavailable — akses baca tidak tersedia",
+    unknown: "Status baca tidak diketahui",
+  };
+  return labels[status];
+}
+
+function formatDurasiStatusBaca(durasiDetik: number): string {
+  const menit = Math.floor(durasiDetik / 60);
+  const detik = durasiDetik % 60;
+  return menit > 0 ? `${menit} m ${detik} dtk` : `${detik} dtk`;
 }
 
 function sampulParam(value?: string | string[]): number | undefined {
@@ -130,12 +151,22 @@ export default function DetailBukuScreen() {
   const yearFallback = tahunParam(params.year);
   const coverFallback = sampulParam(params.cover);
   const [detail, setDetail] = useState<DetailBukuOpenLibrary | null>(null);
+  const [statusBaca, setStatusBaca] = useState<StatusBacaBuku>("unknown");
+  const [sedangMemeriksaStatusBaca, setSedangMemeriksaStatusBaca] =
+    useState(false);
+  const [durasiStatusBaca, setDurasiStatusBaca] = useState(0);
+  const [durasiPemeriksaanSelesai, setDurasiPemeriksaanSelesai] = useState<
+    number | null
+  >(null);
   const [sedangMemuat, setSedangMemuat] = useState(true);
   const [pesanError, setPesanError] = useState<string | null>(null);
   const [percobaan, setPercobaan] = useState(0);
   const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
   const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
   const requestIdRef = useRef(0);
+  const timerStatusBacaRef = useRef<ReturnType<typeof setInterval> | null>(
+    null,
+  );
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
@@ -154,12 +185,54 @@ export default function DetailBukuScreen() {
       firstPublishYear: yearFallback,
       coverId: coverFallback,
     })
-      .then((data) => {
-        if (requestId === requestIdRef.current) setDetail(data);
+      .then((hasil) => {
+        if (requestId !== requestIdRef.current) return;
+        setDetail(hasil.detail);
+        setStatusBaca("unknown");
+        setDurasiStatusBaca(0);
+        setDurasiPemeriksaanSelesai(null);
+        if (hasil.sumberStatusBaca) {
+          setSedangMemeriksaStatusBaca(true);
+          const mulaiPemeriksaan = Date.now();
+          const timer = setInterval(() => {
+            if (requestId === requestIdRef.current) {
+              setDurasiStatusBaca(
+                Math.floor((Date.now() - mulaiPemeriksaan) / 1000),
+              );
+            }
+          }, 1000);
+          timerStatusBacaRef.current = timer;
+          void ambilStatusBaca(hasil.sumberStatusBaca)
+            .then((status) => {
+              if (requestId === requestIdRef.current) setStatusBaca(status);
+            })
+            .finally(() => {
+              clearInterval(timer);
+              if (timerStatusBacaRef.current === timer) {
+                timerStatusBacaRef.current = null;
+              }
+              if (requestId === requestIdRef.current) {
+                const durasiSelesai = Math.floor(
+                  (Date.now() - mulaiPemeriksaan) / 1000,
+                );
+                setDurasiStatusBaca(durasiSelesai);
+                if (durasiSelesai >= 10) {
+                  setDurasiPemeriksaanSelesai(durasiSelesai);
+                }
+                setSedangMemeriksaStatusBaca(false);
+              }
+            });
+        } else {
+          setSedangMemeriksaStatusBaca(false);
+        }
       })
       .catch((error: unknown) => {
         if (requestId !== requestIdRef.current) return;
         setDetail(null);
+        setStatusBaca("unknown");
+        setSedangMemeriksaStatusBaca(false);
+        setDurasiStatusBaca(0);
+        setDurasiPemeriksaanSelesai(null);
         setPesanError(
           error instanceof BukuTidakDitemukanError
             ? "Buku tidak ditemukan di Open Library."
@@ -172,6 +245,10 @@ export default function DetailBukuScreen() {
 
     return () => {
       requestIdRef.current += 1;
+      if (timerStatusBacaRef.current) {
+        clearInterval(timerStatusBacaRef.current);
+        timerStatusBacaRef.current = null;
+      }
     };
   }, [
     id,
@@ -468,6 +545,62 @@ export default function DetailBukuScreen() {
                   unavailable="Tahun terbit pertama tidak tersedia"
                   colors={colors}
                 />
+              </View>
+
+              <View
+                style={{
+                  paddingHorizontal: 14,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.backgroundElement,
+                }}
+              >
+                <DetailRow
+                  label="Status baca"
+                  value={
+                    sedangMemeriksaStatusBaca
+                      ? "Memeriksa status baca..."
+                      : labelStatusBaca(statusBaca)
+                  }
+                  unavailable="Status baca tidak diketahui"
+                  colors={colors}
+                />
+                {sedangMemeriksaStatusBaca && durasiStatusBaca >= 10 && (
+                  <Text
+                    style={{
+                      paddingBottom: 10,
+                      color: colors.textSecondary,
+                      fontSize: 12,
+                    }}
+                  >
+                    Proses ini bisa memakan waktu sangat lama ·{" "}
+                    {formatDurasiStatusBaca(durasiStatusBaca)}
+                  </Text>
+                )}
+                {!sedangMemeriksaStatusBaca &&
+                  durasiPemeriksaanSelesai !== null && (
+                    <Text
+                      style={{
+                        paddingBottom: 10,
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      }}
+                    >
+                      Waktu pemeriksaan:{" "}
+                      {formatDurasiStatusBaca(durasiPemeriksaanSelesai)}
+                    </Text>
+                  )}
+                <Text
+                  style={{
+                    paddingVertical: 10,
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    lineHeight: 18,
+                  }}
+                >
+                  Status akses bukan izin untuk menampilkan ulang isi buku.
+                </Text>
               </View>
 
               <View style={{ gap: 8 }}>

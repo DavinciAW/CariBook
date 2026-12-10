@@ -1,3 +1,10 @@
+export type StatusBacaBuku =
+  | "fullAccess"
+  | "lendable"
+  | "checkedOut"
+  | "unavailable"
+  | "unknown";
+
 export interface DetailBukuOpenLibrary {
   title: string;
   authorNames: string[];

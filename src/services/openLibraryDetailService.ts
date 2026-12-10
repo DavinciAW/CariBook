@@ -1,6 +1,7 @@
 import {
   DetailBukuOpenLibrary,
   FallbackDetailBuku,
+  StatusBacaBuku,
 } from "../../types/detailBuku";
 
 const BASE_URL = "https://openlibrary.org";
@@ -8,6 +9,18 @@ const BASE_URL = "https://openlibrary.org";
 interface RecordData {
   [key: string]: unknown;
 }
+
+interface SumberStatusBaca {
+  idType: "olid" | "isbn";
+  idValue: string;
+}
+
+export interface HasilDetailBuku {
+  detail: DetailBukuOpenLibrary;
+  sumberStatusBaca?: SumberStatusBaca;
+}
+
+const BATAS_WAKTU_STATUS_BACA_MS = 120000;
 
 export class BukuTidakDitemukanError extends Error {
   constructor() {
@@ -51,6 +64,70 @@ function yearFromDate(value: unknown): number | undefined {
   if (typeof value !== "string") return undefined;
   const year = value.match(/\b\d{4}\b/)?.[0];
   return year ? Number(year) : undefined;
+}
+
+function statusBacaDariRespons(value: unknown): StatusBacaBuku {
+  if (!isRecord(value) || !Array.isArray(value.items)) return "unknown";
+  if (value.items.length === 0) return "unavailable";
+
+  const exactItems = value.items.filter(
+    (item): item is RecordData => isRecord(item) && item.match === "exact",
+  );
+  if (exactItems.length === 0) return "unavailable";
+
+  const statuses = exactItems.map((item) =>
+    typeof item.status === "string" ? item.status.toLowerCase() : "",
+  );
+  if (statuses.includes("full access")) return "fullAccess";
+  if (statuses.includes("lendable")) return "lendable";
+  if (statuses.includes("checked out")) return "checkedOut";
+  if (statuses.includes("restricted")) return "unavailable";
+  return "unknown";
+}
+
+export async function ambilStatusBaca(
+  sumber?: SumberStatusBaca,
+): Promise<StatusBacaBuku> {
+  if (!sumber) return "unknown";
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    BATAS_WAKTU_STATUS_BACA_MS,
+  );
+  try {
+    const response = await fetch(
+      `${BASE_URL}/api/volumes/brief/${sumber.idType}/${encodeURIComponent(sumber.idValue)}.json`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) return "unknown";
+    const data: unknown = await response.json();
+    return statusBacaDariRespons(data);
+  } catch {
+    return "unknown";
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function sumberStatusBacaEdisi(
+  edition?: RecordData,
+): SumberStatusBaca | undefined {
+  const editionId =
+    typeof edition?.key === "string"
+      ? edition.key.match(/^\/books\/([A-Za-z0-9_-]+)$/)?.[1]
+      : undefined;
+  const isbn = [
+    ...stringList(edition?.isbn_13),
+    ...stringList(edition?.isbn_10),
+  ]
+    .map((value) => value.replace(/[\s-]/g, ""))
+    .find(Boolean);
+  const idType = editionId ? "olid" : isbn ? "isbn" : undefined;
+  const idValue = editionId ?? isbn;
+  if (!idType || !idValue) return undefined;
+
+  return { idType, idValue };
 }
 
 function languageNames(value: unknown): string[] {
@@ -119,7 +196,7 @@ async function profilPenulisDariKunci(
 export async function ambilDetailBuku(
   workId: string,
   fallback: FallbackDetailBuku = {},
-): Promise<DetailBukuOpenLibrary> {
+): Promise<HasilDetailBuku> {
   if (!/^[A-Za-z0-9_-]+$/.test(workId)) throw new BukuTidakDitemukanError();
 
   const [workValue, editionsValue] = await Promise.all([
@@ -166,18 +243,21 @@ export async function ambilDetailBuku(
   const pageCount = positiveNumber(edition?.number_of_pages);
 
   return {
-    title,
-    authorNames:
-      authorNames.length > 0 ? authorNames : (fallback.authorNames ?? []),
-    authorProfiles,
-    firstPublishYear:
-      fallback.firstPublishYear ?? yearFromDate(work.first_publish_date),
-    coverId: fallback.coverId ?? coverIds[0],
-    description,
-    publishers: stringList(edition?.publishers),
-    pageCount,
-    isbns: [...new Set(editionIsbns)],
-    languages: editionLanguages,
-    subjects: stringList(work.subjects),
+    detail: {
+      title,
+      authorNames:
+        authorNames.length > 0 ? authorNames : (fallback.authorNames ?? []),
+      authorProfiles,
+      firstPublishYear:
+        fallback.firstPublishYear ?? yearFromDate(work.first_publish_date),
+      coverId: fallback.coverId ?? coverIds[0],
+      description,
+      publishers: stringList(edition?.publishers),
+      pageCount,
+      isbns: [...new Set(editionIsbns)],
+      languages: editionLanguages,
+      subjects: stringList(work.subjects),
+    },
+    sumberStatusBaca: sumberStatusBacaEdisi(edition),
   };
 }
