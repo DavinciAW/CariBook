@@ -1,7 +1,7 @@
 import {
-  DetailBukuOpenLibrary,
-  FallbackDetailBuku,
-  StatusBacaBuku,
+    DetailBukuOpenLibrary,
+    FallbackDetailBuku,
+    StatusBacaBuku,
 } from "../../types/detailBuku";
 
 const BASE_URL = "https://openlibrary.org";
@@ -13,6 +13,12 @@ interface RecordData {
 interface SumberStatusBaca {
   idType: "olid" | "isbn";
   idValue: string;
+}
+
+export interface HasilStatusBaca {
+  status: StatusBacaBuku;
+  editionId?: string;
+  archiveIdentifier?: string;
 }
 
 export interface HasilDetailBuku {
@@ -66,29 +72,72 @@ function yearFromDate(value: unknown): number | undefined {
   return year ? Number(year) : undefined;
 }
 
-function statusBacaDariRespons(value: unknown): StatusBacaBuku {
-  if (!isRecord(value) || !Array.isArray(value.items)) return "unknown";
-  if (value.items.length === 0) return "unavailable";
+function statusBacaDariRespons(
+  value: unknown,
+): Pick<HasilStatusBaca, "status" | "editionId" | "archiveIdentifier"> {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    return { status: "unknown" };
+  }
+  if (value.items.length === 0) return { status: "unavailable" };
 
-  const exactItems = value.items.filter(
-    (item): item is RecordData => isRecord(item) && item.match === "exact",
+  const matchedItems = value.items.filter(
+    (item): item is RecordData =>
+      isRecord(item) && (item.match === "exact" || item.match === "similar"),
   );
-  if (exactItems.length === 0) return "unavailable";
+  if (matchedItems.length === 0) return { status: "unknown" };
 
-  const statuses = exactItems.map((item) =>
-    typeof item.status === "string" ? item.status.toLowerCase() : "",
-  );
-  if (statuses.includes("full access")) return "fullAccess";
-  if (statuses.includes("lendable")) return "lendable";
-  if (statuses.includes("checked out")) return "checkedOut";
-  if (statuses.includes("restricted")) return "unavailable";
-  return "unknown";
+  const prioritasStatus: [string, StatusBacaBuku][] = [
+    ["full access", "fullAccess"],
+    ["lendable", "lendable"],
+    ["checked out", "checkedOut"],
+    ["restricted", "unavailable"],
+  ];
+  const itemTerpilih = prioritasStatus.flatMap(([label, status]) => {
+    const item = matchedItems.find(
+      (candidate) =>
+        typeof candidate.status === "string" &&
+        candidate.status.toLowerCase() === label,
+    );
+    return item ? [{ item, status }] : [];
+  })[0];
+  if (!itemTerpilih) return { status: "unknown" };
+
+  const editionId =
+    typeof itemTerpilih.item["ol-edition-id"] === "string" &&
+    /^OL[A-Za-z0-9]+M$/.test(itemTerpilih.item["ol-edition-id"])
+      ? itemTerpilih.item["ol-edition-id"]
+      : undefined;
+  let archiveIdentifier: string | undefined;
+  if (
+    itemTerpilih.status === "fullAccess" &&
+    typeof itemTerpilih.item.itemURL === "string"
+  ) {
+    try {
+      const url = new URL(itemTerpilih.item.itemURL);
+      if (
+        url.hostname === "archive.org" ||
+        url.hostname === "www.archive.org"
+      ) {
+        archiveIdentifier = url.pathname.match(
+          /^\/stream\/([A-Za-z0-9._-]+)\/?$/,
+        )?.[1];
+      }
+    } catch {
+      archiveIdentifier = undefined;
+    }
+  }
+
+  return {
+    status: itemTerpilih.status,
+    editionId,
+    archiveIdentifier,
+  };
 }
 
 export async function ambilStatusBaca(
   sumber?: SumberStatusBaca,
-): Promise<StatusBacaBuku> {
-  if (!sumber) return "unknown";
+): Promise<HasilStatusBaca> {
+  if (!sumber) return { status: "unknown" };
 
   const controller = new AbortController();
   const timeoutId = setTimeout(
@@ -100,14 +149,58 @@ export async function ambilStatusBaca(
       `${BASE_URL}/api/volumes/brief/${sumber.idType}/${encodeURIComponent(sumber.idValue)}.json`,
       { signal: controller.signal },
     );
-    if (!response.ok) return "unknown";
+    if (!response.ok) return { status: "unknown" };
     const data: unknown = await response.json();
     return statusBacaDariRespons(data);
   } catch {
-    return "unknown";
+    return { status: "unknown" };
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function ambilPreviewTeks(
+  archiveIdentifier: string,
+): Promise<string> {
+  if (!/^[A-Za-z0-9._-]+$/.test(archiveIdentifier)) {
+    throw new Error("Sumber teks tidak valid.");
+  }
+
+  const metadataResponse = await fetch(
+    `https://archive.org/metadata/${encodeURIComponent(archiveIdentifier)}/files`,
+  );
+  if (!metadataResponse.ok)
+    throw new Error("Daftar file bacaan tidak tersedia.");
+
+  const metadata: unknown = await metadataResponse.json();
+  const files = isRecord(metadata)
+    ? Array.isArray(metadata.result)
+      ? metadata.result.filter(isRecord)
+      : Array.isArray(metadata.files)
+        ? metadata.files.filter(isRecord)
+        : []
+    : [];
+  const textFile =
+    files.find(
+      (file) =>
+        typeof file.name === "string" &&
+        (file.format === "DjVuTXT" || /_djvu\.txt$/i.test(file.name)),
+    ) ??
+    files.find(
+      (file) =>
+        typeof file.name === "string" &&
+        /\.txt$/i.test(file.name) &&
+        !/(?:searchtext|\.log|_meta)/i.test(file.name),
+    );
+  if (typeof textFile?.name !== "string") {
+    throw new Error("Teks bacaan tidak tersedia untuk item ini.");
+  }
+
+  const textResponse = await fetch(
+    `https://archive.org/download/${encodeURIComponent(archiveIdentifier)}/${encodeURIComponent(textFile.name)}`,
+  );
+  if (!textResponse.ok) throw new Error("Teks bacaan tidak dapat dimuat.");
+  return (await textResponse.text()).replace(/\s+/g, " ").trim();
 }
 
 function sumberStatusBacaEdisi(

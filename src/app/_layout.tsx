@@ -19,6 +19,7 @@ function AppNavigator() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="reader" options={{ title: "Reader" }} />
         <Stack.Screen
           name="detail/[kota]"
           options={{ title: "Detail Cuaca" }}
