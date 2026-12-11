@@ -11,19 +11,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BukuOpenLibrary } from "../../../../types/buku";
-import {
-    DetailBukuOpenLibrary,
-    StatusBacaBuku,
-} from "../../../../types/detailBuku";
+import { DetailBukuOpenLibrary } from "../../../../types/detailBuku";
 import KonfirmasiHapusFavorit from "../../../components/KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "../../../components/themed-text";
 import { useFavoritBuku } from "../../../contexts/favorit-buku-context";
 import { useThemePreference } from "../../../contexts/theme-context";
 import {
     ambilDetailBuku,
-    ambilStatusBaca,
     BukuTidakDitemukanError,
-    HasilStatusBaca,
 } from "../../../services/openLibraryDetailService";
 
 function nilaiParam(value?: string | string[]): string | undefined {
@@ -33,23 +28,6 @@ function nilaiParam(value?: string | string[]): string | undefined {
 function tahunParam(value?: string | string[]): number | undefined {
   const parsed = Number(nilaiParam(value));
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-function labelStatusBaca(status: StatusBacaBuku): string {
-  const labels: Record<StatusBacaBuku, string> = {
-    fullAccess: "Full Access — dapat dibaca tanpa peminjaman",
-    lendable: "Lendable — tersedia untuk dipinjam",
-    checkedOut: "Checked Out — sedang dipinjam",
-    unavailable: "Unavailable — akses baca tidak tersedia",
-    unknown: "Status baca tidak diketahui",
-  };
-  return labels[status];
-}
-
-function formatDurasiStatusBaca(durasiDetik: number): string {
-  const menit = Math.floor(durasiDetik / 60);
-  const detik = durasiDetik % 60;
-  return menit > 0 ? `${menit} m ${detik} dtk` : `${detik} dtk`;
 }
 
 function sampulParam(value?: string | string[]): number | undefined {
@@ -157,107 +135,45 @@ export default function DetailBukuScreen() {
   }
   const yearFallback = tahunParam(params.year);
   const coverFallback = sampulParam(params.cover);
-  const [detail, setDetail] = useState<DetailBukuOpenLibrary | null>(null);
-  const [aksesBaca, setAksesBaca] = useState<HasilStatusBaca>({
-    status: "unknown",
-  });
-  const [sedangMemeriksaStatusBaca, setSedangMemeriksaStatusBaca] =
-    useState(false);
-  const [durasiStatusBaca, setDurasiStatusBaca] = useState(0);
-  const [durasiPemeriksaanSelesai, setDurasiPemeriksaanSelesai] = useState<
-    number | null
-  >(null);
-  const [sedangMemuat, setSedangMemuat] = useState(true);
-  const [pesanError, setPesanError] = useState<string | null>(null);
+  const [hasilDetail, setHasilDetail] = useState<{
+    id: string;
+    percobaan: number;
+    detail?: DetailBukuOpenLibrary;
+    error?: string;
+  } | null>(null);
   const [percobaan, setPercobaan] = useState(0);
   const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
   const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
   const requestIdRef = useRef(0);
-  const timerStatusBacaRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
-    if (!id) {
-      setDetail(null);
-      setPesanError("Buku tidak ditemukan.");
-      setSedangMemuat(false);
-      return;
-    }
+    if (!id) return;
 
-    setSedangMemuat(true);
-    setPesanError(null);
     ambilDetailBuku(id, {
       title: titleFallback,
       authorNames: authorFallback,
       firstPublishYear: yearFallback,
       coverId: coverFallback,
     })
-      .then((hasil) => {
+      .then((detail) => {
         if (requestId !== requestIdRef.current) return;
-        setDetail(hasil.detail);
-        setAksesBaca({ status: "unknown" });
-        setDurasiStatusBaca(0);
-        setDurasiPemeriksaanSelesai(null);
-        if (hasil.sumberStatusBaca) {
-          setSedangMemeriksaStatusBaca(true);
-          const mulaiPemeriksaan = Date.now();
-          const timer = setInterval(() => {
-            if (requestId === requestIdRef.current) {
-              setDurasiStatusBaca(
-                Math.floor((Date.now() - mulaiPemeriksaan) / 1000),
-              );
-            }
-          }, 1000);
-          timerStatusBacaRef.current = timer;
-          void ambilStatusBaca(hasil.sumberStatusBaca)
-            .then((status) => {
-              if (requestId === requestIdRef.current) setAksesBaca(status);
-            })
-            .finally(() => {
-              clearInterval(timer);
-              if (timerStatusBacaRef.current === timer) {
-                timerStatusBacaRef.current = null;
-              }
-              if (requestId === requestIdRef.current) {
-                const durasiSelesai = Math.floor(
-                  (Date.now() - mulaiPemeriksaan) / 1000,
-                );
-                setDurasiStatusBaca(durasiSelesai);
-                if (durasiSelesai >= 10) {
-                  setDurasiPemeriksaanSelesai(durasiSelesai);
-                }
-                setSedangMemeriksaStatusBaca(false);
-              }
-            });
-        } else {
-          setSedangMemeriksaStatusBaca(false);
-        }
+        setHasilDetail({ id, percobaan, detail });
       })
       .catch((error: unknown) => {
         if (requestId !== requestIdRef.current) return;
-        setDetail(null);
-        setAksesBaca({ status: "unknown" });
-        setSedangMemeriksaStatusBaca(false);
-        setDurasiStatusBaca(0);
-        setDurasiPemeriksaanSelesai(null);
-        setPesanError(
-          error instanceof BukuTidakDitemukanError
-            ? "Buku tidak ditemukan di Open Library."
-            : "Tidak dapat memuat detail buku. Periksa koneksi internet lalu coba lagi.",
-        );
-      })
-      .finally(() => {
-        if (requestId === requestIdRef.current) setSedangMemuat(false);
+        setHasilDetail({
+          id,
+          percobaan,
+          error:
+            error instanceof BukuTidakDitemukanError
+              ? "Buku tidak ditemukan di Open Library."
+              : "Tidak dapat memuat detail buku. Periksa koneksi internet lalu coba lagi.",
+        });
       });
 
     return () => {
       requestIdRef.current += 1;
-      if (timerStatusBacaRef.current) {
-        clearInterval(timerStatusBacaRef.current);
-        timerStatusBacaRef.current = null;
-      }
     };
   }, [
     id,
@@ -268,7 +184,16 @@ export default function DetailBukuScreen() {
     percobaan,
   ]);
 
+  const hasilSaatIni =
+    hasilDetail && hasilDetail.id === id && hasilDetail.percobaan === percobaan
+      ? hasilDetail
+      : null;
+  const detail = hasilSaatIni?.detail ?? null;
   const pageTitle = detail?.title ?? titleFallback ?? "Detail Buku";
+  const tampilSedangMemuat = Boolean(id) && !hasilSaatIni;
+  const pesanTampilan = id
+    ? (hasilSaatIni?.error ?? null)
+    : "Buku tidak ditemukan.";
   const keyBuku = id ? `/works/${id}` : undefined;
   const isFavorit = bukuFavorit.some((buku) => buku.key === keyBuku);
   const bukuUntukFavorit: BukuOpenLibrary | null =
@@ -293,25 +218,11 @@ export default function DetailBukuScreen() {
     }
   }
 
-  function bukaReader() {
-    if (!id || aksesBaca.status !== "fullAccess") return;
-    router.push({
-      pathname: "/reader",
-      params: {
-        title: pageTitle,
-        workId: id,
-        editionId: aksesBaca.editionId ?? "",
-        archiveIdentifier: aksesBaca.archiveIdentifier ?? "",
-      },
-    });
-  }
-
   function bukaOpenLibrary() {
     if (!id) return;
-    const url = aksesBaca.editionId
-      ? `https://openlibrary.org/books/${aksesBaca.editionId}`
-      : `https://openlibrary.org/works/${id}`;
-    void Linking.openURL(url).catch(() => undefined);
+    void Linking.openURL(
+      `https://openlibrary.org/works/${encodeURIComponent(id)}`,
+    ).catch(() => undefined);
   }
 
   return (
@@ -346,7 +257,7 @@ export default function DetailBukuScreen() {
             </Text>
           </Pressable>
 
-          {sedangMemuat && (
+          {tampilSedangMemuat && (
             <View
               accessibilityRole="progressbar"
               style={{
@@ -363,12 +274,12 @@ export default function DetailBukuScreen() {
             </View>
           )}
 
-          {!sedangMemuat && pesanError && (
+          {!tampilSedangMemuat && pesanTampilan && (
             <View style={{ gap: 14, paddingVertical: 28 }}>
               <Text style={{ color: colors.danger, fontSize: 15 }}>
-                {pesanError}
+                {pesanTampilan}
               </Text>
-              {pesanError.includes("Tidak dapat") && (
+              {pesanTampilan.includes("Tidak dapat") && (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setPercobaan((current) => current + 1)}
@@ -401,7 +312,7 @@ export default function DetailBukuScreen() {
             </View>
           )}
 
-          {!sedangMemuat && detail && (
+          {!tampilSedangMemuat && id && detail && (
             <View style={{ gap: 22 }}>
               <View style={{ alignItems: "center", gap: 18 }}>
                 <SampulDetail
@@ -577,128 +488,34 @@ export default function DetailBukuScreen() {
                 />
               </View>
 
-              <View
-                style={{
-                  paddingHorizontal: 14,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.backgroundElement,
-                }}
+              <Pressable
+                accessibilityRole="link"
+                onPress={bukaOpenLibrary}
+                style={({ pressed }) => ({
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  borderRadius: 9,
+                  backgroundColor: colors.accent,
+                  opacity: pressed ? 0.75 : 1,
+                })}
               >
-                <DetailRow
-                  label="Status baca"
-                  value={
-                    sedangMemeriksaStatusBaca
-                      ? "Memeriksa status baca..."
-                      : labelStatusBaca(aksesBaca.status)
-                  }
-                  unavailable="Status baca tidak diketahui"
-                  colors={colors}
+                <Ionicons
+                  name="open-outline"
+                  size={18}
+                  color={colors.backgroundElement}
                 />
-                {sedangMemeriksaStatusBaca && durasiStatusBaca >= 10 && (
-                  <Text
-                    style={{
-                      paddingBottom: 10,
-                      color: colors.textSecondary,
-                      fontSize: 12,
-                    }}
-                  >
-                    Proses ini bisa memakan waktu sangat lama ·{" "}
-                    {formatDurasiStatusBaca(durasiStatusBaca)}
-                  </Text>
-                )}
-                {!sedangMemeriksaStatusBaca &&
-                  durasiPemeriksaanSelesai !== null && (
-                    <Text
-                      style={{
-                        paddingBottom: 10,
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                      }}
-                    >
-                      Waktu pemeriksaan:{" "}
-                      {formatDurasiStatusBaca(durasiPemeriksaanSelesai)}
-                    </Text>
-                  )}
-                {aksesBaca.status === "fullAccess" && (
-                  <Text
-                    style={{
-                      paddingVertical: 10,
-                      color: colors.textSecondary,
-                      fontSize: 12,
-                      lineHeight: 18,
-                    }}
-                  >
-                    Preview menampilkan paling banyak 500 kata sebelum dibuka di
-                    Open Library.
-                  </Text>
-                )}
-                {!sedangMemeriksaStatusBaca &&
-                  aksesBaca.status === "fullAccess" && (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={bukaReader}
-                      style={({ pressed }) => ({
-                        minHeight: 46,
-                        marginBottom: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        borderRadius: 9,
-                        backgroundColor: colors.accent,
-                        opacity: pressed ? 0.75 : 1,
-                      })}
-                    >
-                      <Ionicons
-                        name="book-outline"
-                        size={18}
-                        color={colors.backgroundElement}
-                      />
-                      <Text
-                        style={{
-                          color: colors.backgroundElement,
-                          fontWeight: "700",
-                        }}
-                      >
-                        Baca
-                      </Text>
-                    </Pressable>
-                  )}
-                {!sedangMemeriksaStatusBaca &&
-                  aksesBaca.status === "lendable" && (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={bukaOpenLibrary}
-                      style={({ pressed }) => ({
-                        minHeight: 46,
-                        marginBottom: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        borderRadius: 9,
-                        backgroundColor: colors.accent,
-                        opacity: pressed ? 0.75 : 1,
-                      })}
-                    >
-                      <Ionicons
-                        name="library-outline"
-                        size={18}
-                        color={colors.backgroundElement}
-                      />
-                      <Text
-                        style={{
-                          color: colors.backgroundElement,
-                          fontWeight: "700",
-                        }}
-                      >
-                        Pinjam
-                      </Text>
-                    </Pressable>
-                  )}
-              </View>
+                <Text
+                  style={{
+                    color: colors.backgroundElement,
+                    fontWeight: "700",
+                  }}
+                >
+                  Lihat di OpenLibrary
+                </Text>
+              </Pressable>
 
               <View style={{ gap: 8 }}>
                 <Text style={{ fontSize: 17, fontWeight: "700" }}>
