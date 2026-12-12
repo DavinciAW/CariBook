@@ -24,21 +24,25 @@ export default function TabFavorit() {
       >
         <View style={{ gap: 5 }}>
           <Text
-            style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}
+            style={{
+              color: colors.accentStrong,
+              fontSize: 12,
+              fontWeight: "700",
+            }}
           >
-            KOLEKSI BUKU
+            PERPUSTAKAAN PRIBADI
           </Text>
           <Text style={{ fontSize: 25, lineHeight: 31, fontWeight: "700" }}>
             Favorit
           </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-            Buku yang Anda simpan untuk dibaca nanti.
+            Simpan buku yang ingin kamu baca atau temukan lagi.
           </Text>
         </View>
 
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Ionicons name="heart" size={18} color="#E44879" />
+            <Ionicons name="heart" size={18} color={colors.accent} />
             <Text style={{ fontSize: 15, fontWeight: "700" }}>
               Buku favorit
             </Text>
@@ -69,11 +73,34 @@ export default function TabFavorit() {
               />
             ) : bukuFavorit.length === 0 ? (
               <View style={{ padding: 16, gap: 5 }}>
-                <Text style={{ fontWeight: "600" }}>
-                  Belum ada buku favorit
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginBottom: 8,
+                    borderRadius: 12,
+                    backgroundColor: colors.backgroundSelected,
+                  }}
+                >
+                  <Ionicons
+                    name="book-outline"
+                    size={24}
+                    color={colors.accent}
+                  />
+                </View>
+                <Text style={{ fontSize: 16, fontWeight: "700" }}>
+                  Rak bukumu masih kosong
                 </Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-                  Tekan ikon hati pada buku untuk menyimpannya di sini.
+                <Text
+                  style={{
+                    color: colors.textSecondary,
+                    fontSize: 13,
+                    lineHeight: 19,
+                  }}
+                >
+                  Ketuk ikon hati pada buku untuk menambahkannya ke sini.
                 </Text>
               </View>
             ) : (
@@ -94,10 +121,10 @@ export default function TabFavorit() {
           </View>
           {siap &&
             bukuFavorit.length > BATAS_TAMPILAN_AWAL &&
-            !tampilkanSemua && (
+            (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setTampilkanSemua(true)}
+                onPress={() => setTampilkanSemua((value) => !value)}
                 style={({ pressed }) => ({
                   minHeight: 46,
                   flexDirection: "row",
@@ -112,9 +139,13 @@ export default function TabFavorit() {
                 })}
               >
                 <Text style={{ color: colors.accent, fontWeight: "700" }}>
-                  Muat Lainnya
+                  {tampilkanSemua ? "Tampilkan Lebih Sedikit" : "Lihat Semua"}
                 </Text>
-                <Ionicons name="chevron-down" size={16} color={colors.accent} />
+                <Ionicons
+                  name={tampilkanSemua ? "chevron-up" : "chevron-down"}
+                  size={16}
+                  color={colors.accent}
+                />
               </Pressable>
             )}
         </View>

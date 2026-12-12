@@ -1,4 +1,5 @@
 // app/(tabs)/tentang.tsx
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,22 +25,22 @@ export default function TabTentang() {
               fontWeight: "700",
             }}
           >
-            APLIKASI
+            CARIBOOK
           </Text>
           <Text
             accessibilityLabel="Judul halaman Tentang Aplikasi"
             style={{ fontSize: typeScale.judul, fontWeight: "700" }}
           >
-            Tentang
+            Tentang Aplikasi
           </Text>
         </View>
 
         <View
           style={{
             padding: 20,
-            alignItems: "flex-start",
+            alignItems: "center",
             gap: 14,
-            borderRadius: 14,
+            borderRadius: 12,
             borderWidth: 1,
             borderColor: colors.border,
             backgroundColor: colors.backgroundElement,
@@ -49,18 +50,20 @@ export default function TabTentang() {
             source={require("../../../Logo_CariBook.png")}
             accessibilityLabel="Logo CariBook, buku terbuka dengan kaca pembesar"
             contentFit="cover"
-            style={{ width: 112, height: 112, borderRadius: 12 }}
+            style={{ width: 128, height: 128, borderRadius: 14 }}
           />
-          <View style={{ gap: 5 }}>
-            <Text style={{ fontSize: 22, fontWeight: "700" }}>CariBook</Text>
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <Text style={{ fontSize: 24, fontWeight: "700" }}>CariBook</Text>
             <Text
               style={{
                 color: colors.textSecondary,
                 fontSize: typeScale.isi,
                 lineHeight: 21,
+                textAlign: "center",
               }}
             >
-              Temukan buku dan penulis favorit dari katalog Open Library.
+              Temukan bacaan berikutnya, jelajahi karya penulis, dan simpan
+              buku yang ingin kamu baca dari katalog Open Library.
             </Text>
           </View>
           <View
@@ -74,30 +77,47 @@ export default function TabTentang() {
             style={{
               width: "100%",
               flexDirection: "row",
-              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
             }}
           >
-            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              Versi
+            <Ionicons name="library-outline" size={18} color={colors.accent} />
+            <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1 }}>
+              Katalog buku
             </Text>
-            <Text style={{ fontSize: 13, fontWeight: "600" }}>1.0.0</Text>
+            <Text style={{ fontSize: 13, fontWeight: "600" }}>
+              Open Library
+            </Text>
           </View>
           <View
             style={{
               width: "100%",
               flexDirection: "row",
-              justifyContent: "space-between",
+              alignItems: "center",
               gap: 12,
             }}
           >
-            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              Pembuat
+            <Ionicons name="person-outline" size={18} color={colors.accent} />
+            <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1 }}>
+              Dibuat oleh
             </Text>
-            <Text
-              style={{ fontSize: 13, fontWeight: "600", textAlign: "right" }}
-            >
+            <Text style={{ fontSize: 13, fontWeight: "600", textAlign: "right" }}>
               Davin Aurellio W
             </Text>
+          </View>
+          <View
+            style={{
+              width: "100%",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <Ionicons name="pricetag-outline" size={18} color={colors.accent} />
+            <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1 }}>
+              Versi
+            </Text>
+            <Text style={{ fontSize: 13, fontWeight: "600" }}>1.0.0</Text>
           </View>
         </View>
       </View>

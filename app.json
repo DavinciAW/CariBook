@@ -3,25 +3,28 @@
     "name": "CariBook",
     "slug": "caribook",
     "version": "1.0.0",
+    "description": "Jelajahi katalog buku dan penulis dari Open Library.",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./Logo_CariBook.png",
     "scheme": "caribook",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FAF7F0",
+    "primaryColor": "#795548",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./Logo_CariBook.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FAF7F0",
+        "foregroundImage": "./Logo_CariBook.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./Logo_CariBook.png",
+      "themeColor": "#795548",
+      "description": "Jelajahi katalog buku dan penulis dari Open Library."
     },
     "plugins": [
       [
@@ -34,22 +37,14 @@
         }
       ],
       [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Aplikasi menggunakan lokasi Anda untuk menampilkan cuaca di kota terdekat."
-        }
-      ],
-      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#FAF7F0",
+          "image": "./Logo_CariBook.png",
+          "imageWidth": 180
         }
       ],
-      "expo-sqlite",
       "expo-image",
-      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

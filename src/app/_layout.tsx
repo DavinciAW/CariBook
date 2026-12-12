@@ -20,16 +20,8 @@ function AppNavigator() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
-          name="detail/[kota]"
-          options={{ title: "Detail Cuaca" }}
-        />
-        <Stack.Screen
           name="detail/author/[id]"
           options={{ title: "Profil Author" }}
-        />
-        <Stack.Screen
-          name="tambah-favorit"
-          options={{ presentation: "modal", title: "Tambah Favorit" }}
         />
       </Stack>
     </>

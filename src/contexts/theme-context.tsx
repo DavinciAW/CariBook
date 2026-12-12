@@ -18,7 +18,7 @@ interface ThemeContextValue {
   setMode: (mode: ThemeMode) => void;
 }
 
-const STORAGE_KEY = "@jelajah_aman:theme_mode";
+const STORAGE_KEY = "@caribook:theme_mode";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
