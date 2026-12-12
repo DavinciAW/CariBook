@@ -1,5 +1,5 @@
 // app/(tabs)/tentang.tsx
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemedText as Text } from "../../components/themed-text";
@@ -18,7 +18,11 @@ export default function TabTentang() {
       <View style={{ padding: spacing.sedang, gap: spacing.sedang }}>
         <View style={{ gap: 4 }}>
           <Text
-            style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}
+            style={{
+              color: colors.accentStrong,
+              fontSize: 12,
+              fontWeight: "700",
+            }}
           >
             APLIKASI
           </Text>
@@ -41,18 +45,12 @@ export default function TabTentang() {
             backgroundColor: colors.backgroundElement,
           }}
         >
-          <View
-            style={{
-              width: 54,
-              height: 54,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 16,
-              backgroundColor: colors.backgroundSelected,
-            }}
-          >
-            <Ionicons name="compass-outline" size={30} color={colors.accent} />
-          </View>
+          <Image
+            source={require("../../../Logo_CariBook.png")}
+            accessibilityLabel="Logo CariBook, buku terbuka dengan kaca pembesar"
+            contentFit="cover"
+            style={{ width: 112, height: 112, borderRadius: 12 }}
+          />
           <View style={{ gap: 5 }}>
             <Text style={{ fontSize: 22, fontWeight: "700" }}>CariBook</Text>
             <Text
@@ -62,8 +60,7 @@ export default function TabTentang() {
                 lineHeight: 21,
               }}
             >
-              Informasi cuaca dan kualitas udara untuk membantu Anda
-              merencanakan perjalanan.
+              Temukan buku dan penulis favorit dari katalog Open Library.
             </Text>
           </View>
           <View

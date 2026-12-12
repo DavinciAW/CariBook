@@ -2,11 +2,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    TextInput,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BukuOpenLibrary } from "../../../types/buku";
@@ -14,16 +14,16 @@ import BookCard from "../../components/BookCard";
 import { ThemedText as Text } from "../../components/themed-text";
 import { useThemePreference } from "../../contexts/theme-context";
 import {
-  ambilRekomendasiBukuAcak,
-  BATAS_BUKU_PER_HALAMAN,
-  cariBuku,
-  cariBukuLanjutan,
+    ambilRekomendasiBukuAcak,
+    BATAS_BUKU_PER_HALAMAN,
+    cariBuku,
+    cariBukuLanjutan,
 } from "../../services/openLibraryService";
 import {
-  ambilRiwayatBuku,
-  hapusKueriBuku,
-  hapusSemuaRiwayatBuku,
-  simpanKueriBuku,
+    ambilRiwayatBuku,
+    hapusKueriBuku,
+    hapusSemuaRiwayatBuku,
+    simpanKueriBuku,
 } from "../../services/riwayatBukuStorage";
 
 type ModeUrutkan =
@@ -347,7 +347,11 @@ export default function HalamanUtama() {
       >
         <View style={{ gap: 5 }}>
           <Text
-            style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}
+            style={{
+              color: colors.accentStrong,
+              fontSize: 12,
+              fontWeight: "700",
+            }}
           >
             CARIBOOK
           </Text>
