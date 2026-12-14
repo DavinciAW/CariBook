@@ -7,8 +7,8 @@ import { BukuOpenLibrary } from "../../types/buku";
 import { useFavoritBuku } from "../contexts/favorit-buku-context";
 import { useThemePreference } from "../contexts/theme-context";
 import {
-  ambilRatingWork,
-  RatingWork,
+    ambilRatingWork,
+    RatingWork,
 } from "../services/openLibraryRatingService";
 import KonfirmasiHapusFavorit from "./KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "./themed-text";
@@ -134,8 +134,15 @@ export default function BookCard({ book }: BookCardProps) {
             style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
           >
             <Ionicons name="star" size={13} color="#B8860B" />
-            <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17 }}>
-              {rating.average.toFixed(1).replace(".", ",")}/5 ({rating.count} rating)
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontSize: 12,
+                lineHeight: 17,
+              }}
+            >
+              {rating.average.toFixed(1).replace(".", ",")}/5 ({rating.count}{" "}
+              rating)
             </Text>
           </View>
         )}
