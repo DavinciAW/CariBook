@@ -20,6 +20,10 @@ import {
     ambilDetailBuku,
     BukuTidakDitemukanError,
 } from "../../../services/openLibraryDetailService";
+import {
+    ambilRatingWork,
+    RatingWork,
+} from "../../../services/openLibraryRatingService";
 
 function nilaiParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -141,10 +145,18 @@ export default function DetailBukuScreen() {
     detail?: DetailBukuOpenLibrary;
     error?: string;
   } | null>(null);
+  const [hasilRating, setHasilRating] = useState<{
+    id: string;
+    percobaan: number;
+    rating?: RatingWork | null;
+    gagal?: boolean;
+  } | null>(null);
   const [percobaan, setPercobaan] = useState(0);
+  const [percobaanRating, setPercobaanRating] = useState(0);
   const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
   const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
   const requestIdRef = useRef(0);
+  const requestRatingIdRef = useRef(0);
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
@@ -184,11 +196,36 @@ export default function DetailBukuScreen() {
     percobaan,
   ]);
 
+  useEffect(() => {
+    const requestId = ++requestRatingIdRef.current;
+    if (!id) return;
+
+    ambilRatingWork(id)
+      .then((rating) => {
+        if (requestId !== requestRatingIdRef.current) return;
+        setHasilRating({ id, percobaan: percobaanRating, rating });
+      })
+      .catch(() => {
+        if (requestId !== requestRatingIdRef.current) return;
+        setHasilRating({ id, percobaan: percobaanRating, gagal: true });
+      });
+
+    return () => {
+      requestRatingIdRef.current += 1;
+    };
+  }, [id, percobaanRating]);
+
   const hasilSaatIni =
     hasilDetail && hasilDetail.id === id && hasilDetail.percobaan === percobaan
       ? hasilDetail
       : null;
   const detail = hasilSaatIni?.detail ?? null;
+  const ratingSaatIni =
+    hasilRating &&
+    hasilRating.id === id &&
+    hasilRating.percobaan === percobaanRating
+      ? hasilRating
+      : null;
   const pageTitle = detail?.title ?? titleFallback ?? "Detail Buku";
   const tampilSedangMemuat = Boolean(id) && !hasilSaatIni;
   const pesanTampilan = id
@@ -418,6 +455,70 @@ export default function DetailBukuScreen() {
                         "Penulis tidak tersedia"}
                     </Text>
                   )}
+                  {!ratingSaatIni ? (
+                    <View
+                      accessibilityRole="progressbar"
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 7,
+                        paddingTop: 2,
+                      }}
+                    >
+                      <ActivityIndicator size="small" color="#B8860B" />
+                      <Text
+                        style={{ color: colors.textSecondary, fontSize: 13 }}
+                      >
+                        Memuat rating...
+                      </Text>
+                    </View>
+                  ) : ratingSaatIni.gagal ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        setPercobaanRating((current) => current + 1)
+                      }
+                      style={({ pressed }) => ({
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        opacity: pressed ? 0.65 : 1,
+                      })}
+                    >
+                      <Ionicons
+                        name="refresh-outline"
+                        size={15}
+                        color={colors.textSecondary}
+                      />
+                      <Text
+                        style={{ color: colors.textSecondary, fontSize: 13 }}
+                      >
+                        Rating tidak dapat dimuat. Coba lagi
+                      </Text>
+                    </Pressable>
+                  ) : ratingSaatIni.rating ? (
+                    <View
+                      accessibilityLabel={`Rating ${ratingSaatIni.rating.average.toFixed(1).replace(".", ",")} dari 5 dari ${ratingSaatIni.rating.count} rating`}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Ionicons name="star" size={16} color="#B8860B" />
+                      <Text
+                        style={{ color: colors.textSecondary, fontSize: 13 }}
+                      >
+                        {ratingSaatIni.rating.average
+                          .toFixed(1)
+                          .replace(".", ",")}
+                        /5 ({ratingSaatIni.rating.count} rating)
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
