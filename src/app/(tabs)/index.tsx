@@ -726,6 +726,30 @@ export default function HalamanUtama() {
                   fontSize: 15,
                 }}
               />
+              {kueri.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Hapus teks pencarian"
+                  hitSlop={8}
+                  onPress={() => {
+                    requestIdRef.current += 1;
+                    setSedangMemuat(false);
+                    setKueri("");
+                  }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons
+                    name="close-circle"
+                    size={18}
+                    color={colors.textSecondary}
+                  />
+                </Pressable>
+              )}
             </View>
           )}
           {!pencarianLanjutanAktif &&

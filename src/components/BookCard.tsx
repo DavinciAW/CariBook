@@ -1,11 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { BukuOpenLibrary } from "../../types/buku";
 import { useFavoritBuku } from "../contexts/favorit-buku-context";
 import { useThemePreference } from "../contexts/theme-context";
+import {
+  ambilRatingWork,
+  RatingWork,
+} from "../services/openLibraryRatingService";
 import KonfirmasiHapusFavorit from "./KonfirmasiHapusFavorit";
 import { ThemedText as Text } from "./themed-text";
 
@@ -19,11 +23,33 @@ export default function BookCard({ book }: BookCardProps) {
   const [coverFailed, setCoverFailed] = useState(false);
   const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
   const [sedangMengubahFavorit, setSedangMengubahFavorit] = useState(false);
+  const [hasilRating, setHasilRating] = useState<{
+    workId: string;
+    rating: RatingWork | null;
+  } | null>(null);
   const coverUri = book.cover_i
     ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
     : null;
   const workId = book.key?.match(/^\/works\/([^/]+)$/)?.[1];
   const isFavorit = bukuFavorit.some((item) => item.key === `/works/${workId}`);
+
+  useEffect(() => {
+    let masihAktif = true;
+    if (!workId) return;
+
+    ambilRatingWork(workId)
+      .then((rating) => {
+        if (masihAktif) setHasilRating({ workId, rating });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      masihAktif = false;
+    };
+  }, [workId]);
+
+  const rating =
+    hasilRating && hasilRating.workId === workId ? hasilRating.rating : null;
 
   function bukaDetail() {
     if (!workId) return;
@@ -102,6 +128,17 @@ export default function BookCard({ book }: BookCardProps) {
         >
           {book.author_name?.join(", ") || "Penulis tidak diketahui"}
         </Text>
+        {rating && (
+          <View
+            accessibilityLabel={`Rating ${rating.average.toFixed(1).replace(".", ",")} dari 5 dari ${rating.count} rating`}
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+          >
+            <Ionicons name="star" size={13} color="#B8860B" />
+            <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17 }}>
+              {rating.average.toFixed(1).replace(".", ",")}/5 ({rating.count} rating)
+            </Text>
+          </View>
+        )}
         {typeof book.first_publish_year === "number" && (
           <Text
             style={{
